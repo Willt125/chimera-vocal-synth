@@ -22,7 +22,8 @@
 //!   š [ʃ], ž [ʒ].
 //!
 //! Stress is on the first syllable, with a secondary stress on each later odd-numbered one (the
-//! third, the fifth...) unless it is the word's last. Unstressed vowels don't reduce, and every
+//! third, the fifth...) unless it is the word's last; a light one before a heavy one passes it on
+//! ([`stresses`]). Unstressed vowels don't reduce, and every
 //! phrase takes statement intonation: a question doesn't rise (Kahara 2010).
 //!
 //! Spoken, each sound is scaled to Finnish lengths ([`tempo`]): the duration rules are English's
@@ -274,22 +275,35 @@ fn letters_to_phones(w: &[char], breaks: &[usize]) -> (Vec<Phone>, Vec<usize>) {
     (out, nuclei)
 }
 
-/// The stress of syllable `k` of `n`: primary on the first, secondary on later odd-numbered ones
-/// (the third, the fifth...) but not the last, else none.
-fn stress(k: usize, n: usize) -> u8 {
-    match k {
-        0 => 1,
-        k if k % 2 == 0 && k + 1 < n => 2,
-        _ => 0,
+/// Each syllable's stress, given whether each is heavy (a long vowel or a diphthong, or closed):
+/// primary on the first; secondary every other syllable after it, but quantity-sensitive: one due
+/// on a light syllable before a heavy one moves onto the heavy one ("omenanamme" ómenanàmme, but
+/// "omenanani" ómenànani; Wikipedia, "Finnish phonology"), and none on the last.
+fn stresses(heavy: &[bool]) -> Vec<u8> {
+    let n = heavy.len();
+    let mut out = vec![0; n];
+    if n == 0 {
+        return out;
     }
+    out[0] = 1;
+    let mut k = 2;
+    while k + 1 < n {
+        if !heavy[k] && heavy[k + 1] && k + 2 < n {
+            k += 1;
+        }
+        out[k] = 2;
+        k += 2;
+    }
+    out
 }
 
-/// A word read: its letters as typed (for each syllable's text), its sounds, and where each
-/// syllable's nucleus starts.
+/// A word read: its letters as typed (for each syllable's text), its sounds, where each syllable's
+/// nucleus starts, and each syllable's stress.
 struct Parsed {
     typed: Vec<char>,
     phones: Vec<Phone>,
     nuclei: Vec<usize>,
+    stress: Vec<u8>,
 }
 
 impl Parsed {
@@ -305,7 +319,7 @@ impl Parsed {
         Segment {
             ipa: p.ipa.to_string(),
             length: Some(quantity * tempo(p.ipa)),
-            stress: Some(p.syllable.map_or(0, |k| stress(k, self.nuclei.len()))),
+            stress: Some(p.syllable.map_or(0, |k| self.stress[k])),
             aspirated: matches!(p.ipa, "p" | "t" | "k").then_some(false),
             ..Default::default()
         }
@@ -325,7 +339,20 @@ fn parse(typed: &str) -> Parsed {
         }
     }
     let (phones, nuclei) = letters_to_phones(&letters, &breaks);
-    Parsed { typed: kept, phones, nuclei }
+    // a syllable is heavy when its nucleus is long or a diphthong, or when it is closed: two
+    // consonant letters or more before the next vowel, or one at the word's end
+    let heavy: Vec<bool> = phones
+        .iter()
+        .filter(|ph| ph.syllable.is_some())
+        .map(|ph| {
+            let two_letters = ph.ipa.contains('\u{32F}') || (ph.long && letters[ph.letter] != 'å');
+            let end = ph.letter + if two_letters { 2 } else { 1 };
+            let consonants = letters[end..].iter().take_while(|c| !is_vowel_letter(**c)).count();
+            ph.long || ph.ipa.contains('\u{32F}') || consonants >= 2 || (consonants >= 1 && end + consonants == letters.len())
+        })
+        .collect();
+    let stress = stresses(&heavy);
+    Parsed { typed: kept, phones, nuclei, stress }
 }
 
 /// One word, as typed, to spoken segments with stress, unaspirated stops, and its quantity and

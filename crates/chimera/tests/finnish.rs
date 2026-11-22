@@ -283,10 +283,26 @@ fn diphthongs_by_position() {
 
 #[test]
 fn stress_on_the_first_and_later_odd_syllables_but_not_the_last() {
-    assert_eq!(w("kalastajalla"), "kˈɑlɑstˌɑjɑlːɑ");
+    // ka-las-ta-jal-la: the light third gives it to the heavy fourth (below)
+    assert_eq!(w("kalastajalla"), "kˈɑlɑstɑjˌɑlːɑ");
     // the third syllable is the last: no secondary stress
     assert_eq!(w("Helsinki"), "hˈelsiŋki");
-    assert_eq!(w("ravintolassa"), "rˈɑʋintˌolɑsːɑ");
+    // ra-vin-to-las-sa: likewise onto las
+    assert_eq!(w("ravintolassa"), "rˈɑʋintolˌɑsːɑ");
+}
+
+#[test]
+fn secondary_stress_passes_from_a_light_syllable_to_a_heavy_one() {
+    // o-me-na-na-ni: all light, on the third; o-me-na-nam-me: the light third before a heavy
+    // fourth gives it to the fourth
+    assert_eq!(w("omenanani"), "ˈomenˌɑnɑni");
+    assert_eq!(w("omenanamme"), "ˈomenɑnˌɑmːe");
+    // a heavy fourth that is the last takes none: the third keeps it
+    assert_eq!(w("omenanaan"), "ˈomenˌɑnɑːn");
+    // light before light keeps it, and the count goes on: o-pis-KE-li-JOI-ta-ni
+    assert_eq!(w("opiskelijoitani"), "ˈopiskˌelijˌoi̯tɑni");
+    // and from where it moved: ka-las-ta-JAL-la-KIN-ko
+    assert_eq!(w("kalastajallakinko"), "kˈɑlɑstɑjˌɑlːɑkˌiŋko");
 }
 
 #[test]
