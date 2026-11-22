@@ -1,8 +1,13 @@
-//! Finnish: the diphthongs the planner knows for it (falling, closing fully, long nuclei).
+//! Finnish: the diphthongs the planner knows for it (falling, closing fully, long nuclei), and the
+//! front end: letters to sounds, quantity, stress, sung syllables and the router's choice.
 use chimera::anatomy::human::BodyMix;
 use chimera::phonetics::durations::LONG_NUCLEUS;
+use chimera::phonetics::finnish::{lyrics_to_syllables, word};
+use chimera::phonetics::inventory::phoneme;
+use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, diphthong_parts, expand, held_vowel, is_rising, is_vowel, offglide, plan_phrases, vowel_artic};
 use chimera::phonetics::sing::{SongOptions, SungNote, plan_song};
+use chimera::phonetics::syllables::{Lang, lyrics_in};
 use chimera::phonetics::{Segment, Syllable};
 
 /// Finnish's 18 diphthongs, as its front end writes them, and the two vowels each moves between.
@@ -71,4 +76,175 @@ fn a_sung_finnish_diphthong_holds_its_first_vowel_and_closes_at_the_end() {
     let v: Vec<(String, f64)> = p.segments.iter().filter(|s| s.kind == "vowel").map(|s| (s.ipa.clone(), s.t1 - s.t0)).collect();
     assert_eq!(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["ɑ", "i"]);
     assert!(v[0].1 > 3.0 * v[1].1, "the first vowel holds the note: {v:?}");
+}
+
+// ---------------------------------------------------------------- the front end
+
+/// A word's segments as IPA: ˈ before the primary stressed vowel, ˌ before a secondary one, ː
+/// after a long sound.
+fn w(typed: &str) -> String {
+    word(typed)
+        .iter()
+        .map(|s| format!("{}{}{}", match s.stress { Some(1) => "ˈ", Some(2) => "ˌ", _ => "" }, s.ipa, if s.length.is_some() { "ː" } else { "" }))
+        .collect()
+}
+
+#[test]
+fn letters_map_to_sounds() {
+    assert_eq!(w("äiti"), "ˈæi̯ti");
+    assert_eq!(w("työ"), "tˈyø̯");
+    assert_eq!(w("vesi"), "ʋˈesi");
+    assert_eq!(w("sauna"), "sˈɑu̯nɑ");
+    assert_eq!(w("öljy"), "ˈøljy");
+    // nk is [ŋk], ng one long [ŋ]
+    assert_eq!(w("kenkä"), "kˈeŋkæ");
+    assert_eq!(w("kengät"), "kˈeŋːæt");
+    // loan letters
+    assert_eq!(w("zeta"), "tsˈetɑ");
+    assert_eq!(w("taksi"), "tˈɑksi");
+    assert_eq!(w("šakki"), "ʃˈɑkːi");
+    // capitals lower as written
+    assert_eq!(w("ÄITI"), w("äiti"));
+}
+
+#[test]
+fn h_is_voiced_between_vowels_and_fricative_before_a_consonant() {
+    assert_eq!(w("raha"), "rˈɑɦɑ");
+    assert_eq!(w("kahvi"), "kˈɑxʋi");
+    assert_eq!(w("tehdä"), "tˈeçdæ");
+    assert_eq!(w("hius"), "hˈiu̯s");
+}
+
+#[test]
+fn quantity_is_one_long_sound() {
+    assert_eq!(w("tuli"), "tˈuli");
+    assert_eq!(w("tuuli"), "tˈuːli");
+    assert_eq!(w("tulli"), "tˈulːi");
+    assert_eq!(w("katto"), "kˈɑtːo");
+    assert_eq!(w("maa"), "mˈɑː");
+}
+
+/// The planned lengths (s) of every segment of one word said alone.
+fn planned(typed: &str) -> Vec<(String, f64)> {
+    let mut segs = word(typed);
+    if let Some(l) = segs.last_mut() {
+        l.word_end = Some(true);
+    }
+    let plan = plan_phrases(&[PhraseInput { segments: segs, intonation: None, pause: None }], &PlanOptions { body: BodyMix::MALE, ..Default::default() });
+    plan.segments.iter().map(|s| (s.ipa.clone(), s.t1 - s.t0)).collect()
+}
+
+#[test]
+fn a_long_sound_lasts_twice_the_short_one_in_the_plan() {
+    // the same place in the word: tuli / tuuli / tulli, kato / katto
+    let (tuli, tuuli, tulli) = (planned("tuli"), planned("tuuli"), planned("tulli"));
+    assert!((tuuli[1].1 / tuli[1].1 - LONG_NUCLEUS).abs() < 1e-6, "{tuuli:?} {tuli:?}");
+    assert!((tulli[2].1 / tuli[2].1 - LONG_NUCLEUS).abs() < 1e-6, "{tulli:?} {tuli:?}");
+    // and nothing else in the word moves
+    assert!(tuuli[3].0 == tuli[3].0 && (tuuli[3].1 - tuli[3].1).abs() < 1e-9, "{tuuli:?} {tuli:?}");
+    let (kato, katto) = (planned("kato"), planned("katto"));
+    assert!((katto[2].1 / kato[2].1 - LONG_NUCLEUS).abs() < 1e-6, "{katto:?} {kato:?}");
+}
+
+#[test]
+fn stops_are_unaspirated() {
+    for s in word("pukki").iter().chain(&word("tapetti")) {
+        if matches!(s.ipa.as_str(), "p" | "t" | "k") {
+            assert_eq!(s.aspirated, Some(false), "{}", s.ipa);
+        } else {
+            assert_eq!(s.aspirated, None, "{}", s.ipa);
+        }
+    }
+}
+
+#[test]
+fn diphthongs_by_position() {
+    // ie uo yö only in the first syllable
+    assert_eq!(w("tie"), "tˈie̯");
+    assert_eq!(w("suomi"), "sˈuo̯mi");
+    assert_eq!(w("lukio"), "lˈukio");
+    // any vowel + i, anywhere
+    assert_eq!(w("taloissa"), "tˈɑloi̯sːɑ");
+    // a closing u or y in a later syllable, but not before a word-final s
+    assert_eq!(w("palautus"), "pˈɑlɑu̯tus");
+    assert_eq!(w("rakkaus"), "rˈɑkːɑus");
+    // other pairs are two syllables
+    assert_eq!(w("koe"), "kˈoe");
+}
+
+#[test]
+fn stress_on_the_first_and_later_odd_syllables_but_not_the_last() {
+    assert_eq!(w("kalastajalla"), "kˈɑlɑstˌɑjɑlːɑ");
+    // the third syllable is the last: no secondary stress
+    assert_eq!(w("Helsinki"), "hˈelsiŋki");
+    assert_eq!(w("ravintolassa"), "rˈɑʋintˌolɑsːɑ");
+}
+
+#[test]
+fn every_sound_is_one_the_voice_can_make() {
+    let text = "Hyvää huomenta. Mitä kuuluu? Tehdään kahvia ja syödään yhdessä, öljy, äiti, kenkä, kengät, zeta, šakki";
+    for body in [BodyMix::MALE, BodyMix::FEMALE, BodyMix::CHILD] {
+        for s in text.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).flat_map(word) {
+            assert!(is_vowel(&s.ipa, body) || phoneme(&s.ipa, body).is_some(), "unknown sound {}", s.ipa);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- singing
+
+fn sung(text: &str) -> Vec<String> {
+    lyrics_to_syllables(text).iter().map(|s| s.text.clone()).collect()
+}
+fn parts(s: &Syllable) -> String {
+    let ipa = |v: &[Segment]| v.iter().map(|x| x.ipa.as_str()).collect::<String>();
+    format!("{}.{}.{}", ipa(&s.onset), s.nucleus.ipa, ipa(&s.coda))
+}
+
+#[test]
+fn lyrics_split_where_finnish_spelling_does() {
+    assert_eq!(sung("Hyvää huomenta, rakkaus"), ["Hy", "vää", "huo", "men", "ta", "rak", "ka", "us"]);
+    assert_eq!(sung("kartta koe lukio vaa'an"), ["kart", "ta", "ko", "e", "lu", "ki", "o", "vaa", "an"]);
+    let p: Vec<String> = lyrics_to_syllables("tuuli tulli kengät kenkä laiva").iter().map(parts).collect();
+    // a long vowel or a diphthong is one note's vowel
+    assert_eq!(&p[0..2], ["t.u.", "l.i."]);
+    assert_eq!(&p[8..10], ["l.ɑi̯.", "ʋ.ɑ."]);
+    // a long consonant closes one note and opens the next, ng's [ŋ] too; nk's [ŋ] is a coda
+    assert_eq!(&p[2..4], ["t.u.l", "l.i."]);
+    assert_eq!(&p[4..6], ["k.e.ŋ", "ŋ.æ.t"]);
+    assert_eq!(&p[6..8], ["k.e.ŋ", "k.æ."]);
+    // sung lengths come from the notes
+    let syl = lyrics_to_syllables("tuuli tulli");
+    assert!(syl.iter().all(|s| std::iter::once(&s.nucleus).chain(&s.onset).chain(&s.coda).all(|x| x.length.is_none() && x.dur.is_none())));
+    assert_eq!(syl.iter().filter(|s| s.word_end).count(), 2);
+}
+
+#[test]
+fn held_notes_and_phrases_in_lyrics() {
+    let syl = lyrics_to_syllables("tuu- - li, sa-taa");
+    assert_eq!(syl.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), ["tuu", "~", "li", "sa", "taa"]);
+    assert_eq!(syl[1].melisma, Some(true));
+    assert_eq!(syl[1].nucleus.ipa, "u");
+    assert!(syl[2].word_end && syl[2].phrase_end);
+}
+
+#[test]
+fn latin_script_is_finnish_only_when_chosen() {
+    let no_dict = |_: &str, _: bool| Vec::<Segment>::new();
+    let text = |lang| lyrics_in("hyvää yötä", &no_dict, &MandarinLexicon::new(), lang).into_iter().map(|s| s.text).collect::<Vec<_>>();
+    assert_eq!(text(Lang::Fi), ["hy", "vää", "yö", "tä"]);
+    // English claims only ASCII letters, as before: ä and ö are skipped
+    assert!(text(Lang::En).iter().all(|t| t.is_ascii()));
+    // other scripts still go to their own front ends, and toned pinyin to Mandarin
+    let mixed = lyrics_to_syllables("sauna 빵야 дом nǐhǎo");
+    assert_eq!(mixed.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), ["sau", "na", "빵", "야", "дом", "nǐ", "hǎo"]);
+}
+
+#[test]
+fn finnish_lyrics_plan_as_a_song() {
+    let syl = lyrics_to_syllables("Tuuli tuulee, laiva lähtee.");
+    let notes: Vec<SungNote> = syl.iter().enumerate().map(|(i, s)| SungNote { midi: 60.0 + i as f64, beats: 1.0, syl: s.clone() }).collect();
+    let bpm = 90.0;
+    let plan = plan_song(&notes, &SongOptions { body: BodyMix::FEMALE, bpm, t0: 0.35, vibrato: 35.0 });
+    assert!(plan.end > 0.35 + notes.len() as f64 * 60.0 / bpm - 0.2, "{}", plan.end);
+    assert!(plan.segments.iter().any(|s| s.ipa == "æ"));
 }
