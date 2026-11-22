@@ -135,11 +135,28 @@ fn letters_map_to_sounds() {
 }
 
 #[test]
-fn h_is_voiced_between_vowels_and_fricative_before_a_consonant() {
+fn h_is_voiced_in_voiced_context_and_fricative_before_a_voiceless_consonant() {
+    // breathy-voiced between vowels and before a voiced consonant (kahvi and tehdä were [x] and [ç])
     assert_eq!(w("raha"), "rˈɑɦɑ");
-    assert_eq!(w("kahvi"), "kˈɑxʋi");
-    assert_eq!(w("tehdä"), "tˈeçdæ");
+    assert_eq!(w("vihma"), "ʋˈiɦmɑ");
+    assert_eq!(w("kahvi"), "kˈɑɦʋi");
+    assert_eq!(w("tehdä"), "tˈeɦdæ");
+    // before a voiceless one: velar after a back vowel, palatal after i or y, else glottal
+    assert_eq!(w("mahti"), "mˈɑxti");
+    assert_eq!(w("tuhka"), "tˈuxkɑ");
+    assert_eq!(w("lyhty"), "lˈyçty");
+    assert_eq!(w("tehtävä"), "tˈehtæʋæ");
     assert_eq!(w("hius"), "hˈiu̯s");
+}
+
+#[test]
+fn n_takes_the_place_of_what_follows() {
+    assert_eq!(w("kenkä"), "kˈeŋkæ");
+    assert_eq!(w("menenpä"), "mˈenempæ");
+    assert_eq!(w("Ahvenanmaa"), "ˈɑɦʋenˌɑmːɑː");
+    assert_eq!(w("magneetti"), "mˈɑŋneːtːi");
+    // å is a long [oː]
+    assert_eq!(w("Åbo"), "ˈoːbo");
 }
 
 #[test]

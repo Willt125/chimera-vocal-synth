@@ -1,7 +1,7 @@
 //! Finnish text → phoneme segments and sung syllables. Finnish spelling is close to one letter per
 //! sound, so letters map to sounds by rule and no dictionary is needed (Suomi, Toivanen & Ylitalo
 //! 2008, Finnish Sound Structure):
-//! - a ä e i o u y ö are [ɑ æ e i o u y ø]; å (Swedish names) is [o].
+//! - a ä e i o u y ö are [ɑ æ e i o u y ø]; å (Swedish names) is a long [oː].
 //! - A doubled letter is one long sound: "tuuli" [tuːli], "tulli" [tulːi]. Quantity is what tells
 //!   tuli / tuuli / tulli apart. A long vowel lasts [`LONG_NUCLEUS`] times the duration rules'
 //!   length (Lehtonen 1970 measured V:VV 1:2.00 in the first syllable), a long consonant its own
@@ -11,9 +11,13 @@
 //!   falling ("ɑi̯": the first vowel holds the note); ie uo yö only in the first syllable ("tie",
 //!   "suo", "yö", but "lukio" lu-ki-o), rising ("u̯o": the second vowel holds it, Kahara 2010).
 //!   Two other vowels side by side are two syllables ("koe" ko-e).
-//! - p t k are unaspirated; nk is [ŋk] and ng [ŋː]; v is [ʋ] and r a trill.
-//! - h is voiced [ɦ] between vowels ("raha"), [ç] after a front vowel and [x] after a back one before
-//!   a consonant ("tehdä", "kahvi"), and [h] elsewhere.
+//! - p t k are unaspirated; v is [ʋ] and r a trill. n takes the place of what follows: [ŋ] before
+//!   k ("kenkä"), [m] before p b m ("menenpä", "Ahvenanmaa" with a long [mː]); ng is [ŋː] and gn
+//!   [ŋn] ("magneetti").
+//! - h is breathy-voiced [ɦ] between vowels and before a voiced consonant ("raha", "vihma",
+//!   "tehdä"), before a voiceless one [x] after a back vowel and [ç] after i or y ("mahti",
+//!   "lyhty"), and [h] elsewhere (Wikipedia, "Finnish phonology", after Suomi et al. 2008; Kahara
+//!   2010 hears ihme's h as palatal).
 //! - Loan letters: b d f g as written, c [k] ([s] before e i y), q [k], w [ʋ], x [ks], z [ts],
 //!   š [ʃ], ž [ʒ].
 //!
@@ -35,8 +39,9 @@ fn is_vowel_letter(c: char) -> bool {
     "aäeioöuyå".contains(c)
 }
 
-fn is_front(c: char) -> bool {
-    "äeiöy".contains(c)
+/// A voiceless consonant letter (before one, h is a fricative).
+fn is_voiceless(c: char) -> bool {
+    "ptkscfqxšz".contains(c)
 }
 
 fn vowel_ipa(c: char) -> &'static str {
@@ -88,17 +93,19 @@ fn consonant_ipa(c: char, prev: Option<char>, next: Option<char>) -> &'static [&
         'c' | 'k' | 'q' => &["k"],
         'd' => &["d"],
         'f' => &["f"],
+        'g' if next == Some('n') => &["ŋ"],
         'g' => &["g"],
         'h' => match (prev, next) {
-            (Some(p), Some(n)) if is_vowel_letter(p) && is_vowel_letter(n) => &["ɦ"],
-            (Some(p), Some(_)) if is_vowel_letter(p) && is_front(p) => &["ç"],
-            (Some(p), Some(_)) if is_vowel_letter(p) => &["x"],
+            (Some(p), Some(n)) if is_vowel_letter(p) && !is_voiceless(n) => &["ɦ"],
+            (Some(p), Some(_)) if "aou".contains(p) => &["x"],
+            (Some(p), Some(_)) if "iy".contains(p) => &["ç"],
             _ => &["h"],
         },
         'j' => &["j"],
         'l' => &["l"],
         'm' => &["m"],
         'n' if next == Some('k') => &["ŋ"],
+        'n' if next.is_some_and(|n| "pbm".contains(n)) => &["m"],
         'n' => &["n"],
         'p' => &["p"],
         'r' => &["r"],
@@ -223,6 +230,12 @@ fn letters_to_phones(w: &[char], breaks: &[usize]) -> (Vec<Phone>, Vec<usize>) {
             let k = nuclei.len();
             nuclei.push(i);
             let next = w.get(i + 1).copied().filter(|_| joined(i));
+            // å is a long [oː] by itself ("Åbo")
+            if c == 'å' {
+                out.push(Phone { ipa: vowel_ipa(c), syllable: Some(k), long: true, letter: i });
+                i += 1;
+                continue;
+            }
             if next == Some(c) {
                 out.push(Phone { ipa: vowel_ipa(c), syllable: Some(k), long: true, letter: i });
                 i += 2;
@@ -249,7 +262,8 @@ fn letters_to_phones(w: &[char], breaks: &[usize]) -> (Vec<Phone>, Vec<usize>) {
             continue;
         }
         let sounds = consonant_ipa(c, prev, next);
-        if sounds.len() == 1 && next == Some(c) && joined(i) {
+        // a doubled letter, and n before m ("Ahvenanmaa"), is one long consonant
+        if sounds.len() == 1 && (next == Some(c) || (c == 'n' && next == Some('m'))) && joined(i) {
             out.push(Phone { ipa: sounds[0], syllable: None, long: true, letter: i + 1 });
             i += 2;
             continue;
