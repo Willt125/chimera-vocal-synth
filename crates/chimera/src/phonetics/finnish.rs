@@ -3,9 +3,9 @@
 //! 2008, Finnish Sound Structure):
 //! - a ä e i o u y ö are [ɑ æ e i o u y ø]; å (Swedish names) is [o].
 //! - A doubled letter is one long sound: "tuuli" [tuːli], "tulli" [tulːi]. Quantity is what tells
-//!   tuli / tuuli / tulli apart, and it lasts [`LONG_NUCLEUS`] times the duration rules' length:
-//!   Lehtonen (1970) measured V:VV 1:2.00 in the first syllable, and gives C:CC as 1:2–1:3 (cited
-//!   second-hand), so a long consonant takes the same factor.
+//!   tuli / tuuli / tulli apart. A long vowel lasts [`LONG_NUCLEUS`] times the duration rules'
+//!   length (Lehtonen 1970 measured V:VV 1:2.00 in the first syllable), a long consonant its own
+//!   ratio from his measurements ([`geminate`]: a long [r] is 2.8 times a short one, a long [p] 1.9).
 //! - The diphthongs, written with the non-syllabic mark the planner keys them by: any vowel + i;
 //!   au eu iu ou ey iy äy öy, but in a later syllable not before a final s ("rakkaus" rak-ka-us),
 //!   falling ("ɑi̯": the first vowel holds the note); ie uo yö only in the first syllable ("tie",
@@ -107,6 +107,24 @@ fn consonant_ipa(c: char, prev: Option<char>, next: Option<char>) -> &'static [&
     }
 }
 
+/// How many times its single length a long consonant lasts: Lehtonen 1970, table 6 (ten speakers,
+/// the medial consonant of /pa_a/ nonsense words, single against double), and for a consonant he
+/// didn't measure long, the mean over all of them (162.5 / 72.5 ms).
+fn geminate(ipa: &str) -> f64 {
+    let (single, double) = match ipa {
+        "p" => (102.0, 191.0),
+        "t" => (94.0, 197.0),
+        "k" => (98.0, 205.0),
+        "s" => (94.0, 190.0),
+        "m" => (67.0, 142.0),
+        "n" => (56.0, 134.0),
+        "l" => (48.0, 124.0),
+        "r" => (45.0, 125.0),
+        _ => (72.5, 162.5),
+    };
+    double / single
+}
+
 fn is_letter(c: char) -> bool {
     c.is_ascii_alphabetic() || "äöåšžÄÖÅŠŽ".contains(c)
 }
@@ -192,7 +210,7 @@ impl Parsed {
     fn segment(&self, p: &Phone) -> Segment {
         Segment {
             ipa: p.ipa.to_string(),
-            length: p.long.then_some(LONG_NUCLEUS),
+            length: p.long.then(|| if p.syllable.is_some() { LONG_NUCLEUS } else { geminate(p.ipa) }),
             stress: Some(p.syllable.map_or(0, |k| stress(k, self.nuclei.len()))),
             aspirated: matches!(p.ipa, "p" | "t" | "k").then_some(false),
             ..Default::default()

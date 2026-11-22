@@ -157,15 +157,21 @@ fn planned(typed: &str) -> Vec<(String, f64)> {
 }
 
 #[test]
-fn a_long_sound_lasts_twice_the_short_one_in_the_plan() {
-    // the same place in the word: tuli / tuuli / tulli, kato / katto
+fn a_long_sound_lasts_as_measured_in_the_plan() {
+    // the same place in the word: tuli / tuuli / tulli, kato / katto. A long vowel twice a short
+    // one; a long consonant by Lehtonen's table 6: l 124 / 48 ms, t 197 / 94
     let (tuli, tuuli, tulli) = (planned("tuli"), planned("tuuli"), planned("tulli"));
     assert!((tuuli[1].1 / tuli[1].1 - LONG_NUCLEUS).abs() < 1e-6, "{tuuli:?} {tuli:?}");
-    assert!((tulli[2].1 / tuli[2].1 - LONG_NUCLEUS).abs() < 1e-6, "{tulli:?} {tuli:?}");
+    assert!((tulli[2].1 / tuli[2].1 - 124.0 / 48.0).abs() < 1e-6, "{tulli:?} {tuli:?}");
     // and nothing else in the word moves
     assert!(tuuli[3].0 == tuli[3].0 && (tuuli[3].1 - tuli[3].1).abs() < 1e-9, "{tuuli:?} {tuli:?}");
     let (kato, katto) = (planned("kato"), planned("katto"));
-    assert!((katto[2].1 / kato[2].1 - LONG_NUCLEUS).abs() < 1e-6, "{katto:?} {kato:?}");
+    assert!((katto[2].1 / kato[2].1 - 197.0 / 94.0).abs() < 1e-6, "{katto:?} {kato:?}");
+    // the trill most of all, and a consonant he didn't measure long takes his mean
+    let (kari, karri) = (planned("kari"), planned("karri"));
+    assert!((karri[2].1 / kari[2].1 - 125.0 / 45.0).abs() < 1e-6, "{karri:?} {kari:?}");
+    let (kefi, keffi) = (planned("kefi"), planned("keffi"));
+    assert!((keffi[2].1 / kefi[2].1 - 162.5 / 72.5).abs() < 1e-6, "{keffi:?} {kefi:?}");
 }
 
 #[test]
