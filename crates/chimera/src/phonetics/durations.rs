@@ -20,16 +20,23 @@ const BETWEEN_STOPS_MIN_MS: f64 = 100.0;
 /// first-syllable V:VV ratio of 1:2.00 with each vowel's inherent duration controlled.
 pub const LONG_NUCLEUS: f64 = 2.0;
 
-/// Inherent / minimum durations (ms): Klatt's table, and a diphthong written with a non-syllabic
-/// second part (U+032F, Finnish "ɑi̯") as a long nucleus: its first vowel's × [`LONG_NUCLEUS`]
-/// (both scaled, so whatever the context the rules give it twice the first vowel's duration).
+/// Inherent / minimum durations (ms): Klatt's table, and a diphthong with a non-syllabic part
+/// (U+032F: Finnish's falling "ɑi̯", rising "u̯o") as a long nucleus: its held vowel's ×
+/// [`LONG_NUCLEUS`] (both scaled, so whatever the context the rules give it twice that vowel's
+/// duration).
 fn table(ipa: &str) -> Option<(f64, f64)> {
-    if let Some(rest) = ipa.strip_suffix('\u{32F}') {
-        let second = rest.char_indices().nth(1)?.0;
-        let (inh, min) = klatt(&rest[..second])?;
-        return Some((inh * LONG_NUCLEUS, min * LONG_NUCLEUS));
-    }
-    klatt(ipa)
+    let held = if let Some(rest) = ipa.strip_suffix('\u{32F}') {
+        &rest[..rest.char_indices().nth(1)?.0]
+    } else if let Some((glide, rest)) = ipa.split_once('\u{32F}') {
+        if glide.chars().count() != 1 {
+            return None;
+        }
+        rest
+    } else {
+        return klatt(ipa);
+    };
+    let (inh, min) = klatt(held)?;
+    Some((inh * LONG_NUCLEUS, min * LONG_NUCLEUS))
 }
 
 /// Klatt's inherent / minimum durations (ms).

@@ -118,12 +118,13 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "iəʊ" => &["i", "ə", "ʊ"],
         "uaɪ" => &["u", "a", "ɪ"],
         "ueɪ" => &["u", "e", "i"],
-        // Finnish's diphthongs, all falling: the first vowel holds and the second is reached at the
-        // end (Suomi, Toivanen & Ylitalo 2008, Finnish Sound Structure). They close fully, to [i u y]
-        // where English's aɪ aʊ stop at [ɪ ʊ]. Finnish's ie, uo and yö open and are falling too, so
-        // they can't be Mandarin's rising uo: the second part carries the non-syllabic mark (U+032F)
-        // in every key, which typed IPA never reaches (ipa.rs drops the mark), and English and
-        // Mandarin keep their entries as they were
+        // Finnish's diphthongs. The closing ones are falling: the first vowel holds the note and the
+        // second comes in just before the next syllable (Kahara 2010, "Finnish lyric diction",
+        // Journal of Singing: jäi-nen [jæːi], leu-ka [leːu]). They close fully, to [i u y], where
+        // English's aɪ aʊ stop at [ɪ ʊ]. The opening ie uo yö lengthen their second vowel on a long
+        // note instead (sie-llä [sieːl], tuo [tuoː]): rising, below. Every key carries the
+        // non-syllabic mark (U+032F) on its glide, which typed IPA never reaches (ipa.rs drops the
+        // mark), so English and Mandarin (whose rising uo has none) keep their entries as they were
         "ɑi̯" => &["ɑ", "i"],
         "ei̯" => &["e", "i"],
         "oi̯" => &["o", "i"],
@@ -139,16 +140,16 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "iy̯" => &["i", "y"],
         "æy̯" => &["æ", "y"],
         "øy̯" => &["ø", "y"],
-        "ie̯" => &["i", "e"],
-        "uo̯" => &["u", "o"],
-        "yø̯" => &["y", "ø"],
+        "i̯e" => &["i", "e"],
+        "u̯o" => &["u", "o"],
+        "y̯ø" => &["y", "ø"],
         _ => return None,
     })
 }
 
 /// A rising nucleus (a rising diphthong or a triphthong): its first part is a short glide.
 pub fn is_rising(ipa: &str) -> bool {
-    matches!(ipa, "ia" | "iɛ" | "iɑ" | "iʊ" | "ua" | "uo" | "uɑ" | "uə" | "yɛ" | "uɔ" | "əɝ" | "aɝ" | "iaʊ" | "iəʊ" | "uaɪ" | "ueɪ" | "u̠a" | "u̠ɔ" | "u̠ɑ" | "u̠ə" | "u̠aɪ" | "u̠eɪ" | "iʊ̠" | "iaʊ̠" | "iəʊ̠")
+    matches!(ipa, "ia" | "iɛ" | "iɑ" | "iʊ" | "ua" | "uo" | "uɑ" | "uə" | "yɛ" | "uɔ" | "əɝ" | "aɝ" | "iaʊ" | "iəʊ" | "uaɪ" | "ueɪ" | "u̠a" | "u̠ɔ" | "u̠ɑ" | "u̠ə" | "u̠aɪ" | "u̠eɪ" | "iʊ̠" | "iaʊ̠" | "iəʊ̠" | "i̯e" | "u̯o" | "y̯ø")
 }
 
 /// A rising nucleus's on-glide (its first part), sung short at the note's start.

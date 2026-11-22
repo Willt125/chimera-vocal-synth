@@ -6,10 +6,11 @@
 //!   tuli / tuuli / tulli apart, and it lasts [`LONG_NUCLEUS`] times the duration rules' length:
 //!   Lehtonen (1970) measured V:VV 1:2.00 in the first syllable, and gives C:CC as 1:2–1:3 (cited
 //!   second-hand), so a long consonant takes the same factor.
-//! - The diphthongs are falling, written with the non-syllabic mark the planner keys them by
-//!   ("ɑi̯"): any vowel + i; au eu iu ou ey iy äy öy, but in a later syllable not before a final s
-//!   ("rakkaus" rak-ka-us); ie uo yö only in the first syllable ("tie", "suo", "yö", but "lukio"
-//!   lu-ki-o). Two other vowels side by side are two syllables ("koe" ko-e).
+//! - The diphthongs, written with the non-syllabic mark the planner keys them by: any vowel + i;
+//!   au eu iu ou ey iy äy öy, but in a later syllable not before a final s ("rakkaus" rak-ka-us),
+//!   falling ("ɑi̯": the first vowel holds the note); ie uo yö only in the first syllable ("tie",
+//!   "suo", "yö", but "lukio" lu-ki-o), rising ("u̯o": the second vowel holds it, Kahara 2010).
+//!   Two other vowels side by side are two syllables ("koe" ko-e).
 //! - p t k are unaspirated; nk is [ŋk] and ng [ŋː]; v is [ʋ] and r a trill.
 //! - h is voiced [ɦ] between vowels ("raha"), [ç] after a front vowel and [x] after a back one before
 //!   a consonant ("tehdä", "kahvi"), and [h] elsewhere.
@@ -45,9 +46,9 @@ fn vowel_ipa(c: char) -> &'static str {
     }
 }
 
-/// The two vowel letters `a b` as a diphthong's key in the planner (falling, the second part
-/// non-syllabic), when Finnish reads them as one: `first` says they are in the word's first
-/// syllable, `before_final_s` that a word-final s follows them.
+/// The two vowel letters `a b` as a diphthong's key in the planner (the glide non-syllabic), when
+/// Finnish reads them as one: `first` says they are in the word's first syllable,
+/// `before_final_s` that a word-final s follows them.
 fn diphthong(a: char, b: char, first: bool, before_final_s: bool) -> Option<&'static str> {
     let closing_u_y = first || !before_final_s;
     Some(match (a, b) {
@@ -66,9 +67,9 @@ fn diphthong(a: char, b: char, first: bool, before_final_s: bool) -> Option<&'st
         ('i', 'y') if closing_u_y => "iy̯",
         ('ä', 'y') if closing_u_y => "æy̯",
         ('ö', 'y') if closing_u_y => "øy̯",
-        ('i', 'e') if first => "ie̯",
-        ('u', 'o') if first => "uo̯",
-        ('y', 'ö') if first => "yø̯",
+        ('i', 'e') if first => "i̯e",
+        ('u', 'o') if first => "u̯o",
+        ('y', 'ö') if first => "y̯ø",
         _ => return None,
     })
 }
