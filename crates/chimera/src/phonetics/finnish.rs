@@ -18,12 +18,18 @@
 //!   š [ʃ], ž [ʒ].
 //!
 //! Stress is on the first syllable, with a secondary stress on each later odd-numbered one (the
-//! third, the fifth...) unless it is the word's last. Unstressed vowels don't reduce.
+//! third, the fifth...) unless it is the word's last. Unstressed vowels don't reduce, and every
+//! phrase takes statement intonation: a question doesn't rise (Kahara 2010).
+//!
+//! Spoken, each sound is scaled to Finnish lengths ([`tempo`]): the duration rules are English's
+//! (Klatt), which gave a stressed short [ɑ] 172 ms and a single [r] 103 ms where Lehtonen (1970)
+//! measured 79 and 45 in the same sentence.
 
 use super::durations::LONG_NUCLEUS;
+use super::english::{Phrase, is_phrase_punct, split_keeping};
 use super::mandarin::MandarinLexicon;
 use super::syllables::{FrontEnd, Lang, lyrics_in};
-use super::{Segment, Syllable};
+use super::{Intonation, Segment, Syllable};
 
 fn is_vowel_letter(c: char) -> bool {
     "aäeioöuyå".contains(c)
@@ -125,6 +131,72 @@ fn geminate(ipa: &str) -> f64 {
     double / single
 }
 
+/// How many times what the duration rules give it a spoken sound lasts, to bring the rules'
+/// English lengths to Finnish ones. Each factor is Lehtonen's (1970) measured duration over what
+/// the rules gave the same sound in his frame sentence, "Tätäkö ___ tarkoittaa?" at normal tempo,
+/// before this scaling (`tests/finnish.rs` plans the frame and checks it):
+/// - a vowel: the stressed short vowel of /pVppVV/ (pappaa), 76 ms for every vowel, his mean
+///   (table 2): Finnish vowels barely differ in length by quality ("less than 20 msec, and ... in
+///   very rare cases statistically significant", p. 64), where English's run from [i] 155 to
+///   [ɑ] 240 (Klatt).
+/// - a diphthong: its whole length in the first syllable of /pVxVypVy/ (paipi, table 5), [iy̯]
+///   (not measured) his mean of the others. The rules shorten a diphthong more than a long vowel,
+///   so its held vowel's factor left [ɑi̯] at 143 ms against his 199.
+/// - a consonant: the single medial consonant of /pa_a/ (table 6); the h allophones take /h/'s,
+///   and one he didn't measure keeps the rules' length (his measured ones average a factor of 0.98).
+pub fn tempo(ipa: &str) -> f64 {
+    // (Lehtonen's ms, the rules' ms in the same place)
+    let (finnish, rules) = match ipa {
+        "ɑi̯" => (199.0, 324.0),
+        "æi̯" => (197.0, 291.4),
+        "ei̯" => (172.0, 249.1),
+        "oi̯" => (192.0, 284.0),
+        "øi̯" => (192.0, 249.1),
+        "yi̯" => (182.0, 204.3),
+        "ui̯" => (171.0, 264.0),
+        "ɑu̯" => (185.0, 324.0),
+        "æy̯" => (201.0, 291.4),
+        "eu̯" => (179.0, 249.1),
+        "øy̯" => (197.0, 249.1),
+        "ou̯" => (178.0, 284.0),
+        "iu̯" => (177.0, 204.3),
+        "ey̯" => (196.0, 249.1),
+        "iy̯" => (185.0, 204.3),
+        "u̯o" => (181.0, 284.0),
+        "i̯e" => (162.0, 249.1),
+        "y̯ø" => (177.0, 249.1),
+        _ => vowel_or_consonant(ipa),
+    };
+    finnish / rules
+}
+
+/// [`tempo`]'s (Lehtonen's ms, the rules' ms) for one vowel or consonant.
+fn vowel_or_consonant(ipa: &str) -> (f64, f64) {
+    match ipa {
+        "ɑ" => (76.0, 172.0),
+        "æ" => (76.0, 156.0),
+        "o" => (76.0, 152.0),
+        "ø" => (76.0, 135.0),
+        "e" => (76.0, 135.0),
+        "u" => (76.0, 142.0),
+        "y" => (76.0, 112.0),
+        "i" => (76.0, 112.0),
+        "p" => (102.0, 80.0),
+        "t" => (94.0, 71.0),
+        "k" => (98.0, 77.0),
+        "s" => (94.0, 98.0),
+        "ɦ" | "h" | "x" | "ç" => (79.0, 75.0),
+        "m" => (67.0, 69.0),
+        "n" => (56.0, 59.0),
+        "l" => (48.0, 74.0),
+        "r" => (45.0, 103.0),
+        "j" => (83.0, 74.0),
+        "ʋ" => (57.0, 56.0),
+        "d" => (51.0, 71.0),
+        _ => (1.0, 1.0),
+    }
+}
+
 fn is_letter(c: char) -> bool {
     c.is_ascii_alphabetic() || "äöåšžÄÖÅŠŽ".contains(c)
 }
@@ -207,10 +279,18 @@ struct Parsed {
 }
 
 impl Parsed {
+    /// A spoken segment: its quantity and Finnish [`tempo`] as its `length`.
     fn segment(&self, p: &Phone) -> Segment {
+        let quantity = if !p.long {
+            1.0
+        } else if p.syllable.is_some() {
+            LONG_NUCLEUS
+        } else {
+            geminate(p.ipa)
+        };
         Segment {
             ipa: p.ipa.to_string(),
-            length: p.long.then(|| if p.syllable.is_some() { LONG_NUCLEUS } else { geminate(p.ipa) }),
+            length: Some(quantity * tempo(p.ipa)),
             stress: Some(p.syllable.map_or(0, |k| stress(k, self.nuclei.len()))),
             aspirated: matches!(p.ipa, "p" | "t" | "k").then_some(false),
             ..Default::default()
@@ -234,7 +314,8 @@ fn parse(typed: &str) -> Parsed {
     Parsed { typed: kept, phones, nuclei }
 }
 
-/// One word, as typed, to segments with stress, quantity and unaspirated stops.
+/// One word, as typed, to spoken segments with stress, unaspirated stops, and its quantity and
+/// Finnish tempo as each sound's `length`.
 pub fn word(typed: &str) -> Vec<Segment> {
     let p = parse(typed);
     p.phones.iter().map(|ph| p.segment(ph)).collect()
@@ -301,4 +382,43 @@ impl FrontEnd for Finnish {
 /// routed as usual, and no dictionary is needed.
 pub fn lyrics_to_syllables(text: &str) -> Vec<Syllable> {
     lyrics_in(text, &|_: &str, _: bool| Vec::<Segment>::new(), &MandarinLexicon::new(), Lang::Fi)
+}
+
+/// Finnish text → phrases of spoken segments. Phrase punctuation breaks phrases as in English,
+/// and every phrase is a statement: a Finnish question doesn't rise (Kahara 2010).
+pub fn to_phrases(text: &str) -> Vec<Phrase> {
+    let text = text.replace('’', "'");
+    let mut phrases = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    let mut flush = |delim: &str, words: &mut Vec<String>| {
+        let mut segs: Vec<Segment> = Vec::new();
+        let mut said: Vec<String> = Vec::new();
+        for w in words.drain(..) {
+            let mut ws = word(&w);
+            let Some(last) = ws.last_mut() else { continue };
+            last.word_end = Some(true);
+            segs.append(&mut ws);
+            said.push(w.chars().filter(|c| *c == '\'' || is_letter(*c)).flat_map(char::to_lowercase).collect());
+        }
+        if segs.is_empty() {
+            return;
+        }
+        let pause = if delim.contains(['.', '!', '?']) {
+            0.35
+        } else if !delim.is_empty() {
+            0.18
+        } else {
+            0.3
+        };
+        phrases.push(Phrase { segments: segs, intonation: Intonation::Statement, pause, words: said });
+    };
+    for part in split_keeping(&text, is_phrase_punct) {
+        if !part.is_empty() && part.chars().all(is_phrase_punct) {
+            flush(&part, &mut words);
+        } else {
+            words.extend(part.split(|c: char| !(is_letter(c) || c == '\'')).map(|w| w.trim_matches('\'')).filter(|w| w.chars().any(is_letter)).map(str::to_string));
+        }
+    }
+    flush("", &mut words);
+    phrases
 }

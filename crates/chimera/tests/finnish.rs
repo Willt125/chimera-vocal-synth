@@ -2,13 +2,13 @@
 //! front end: letters to sounds, quantity, stress, sung syllables and the router's choice.
 use chimera::anatomy::human::BodyMix;
 use chimera::phonetics::durations::LONG_NUCLEUS;
-use chimera::phonetics::finnish::{lyrics_to_syllables, word};
+use chimera::phonetics::finnish::{lyrics_to_syllables, tempo, to_phrases, word};
 use chimera::phonetics::inventory::phoneme;
 use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, diphthong_parts, expand, held_vowel, is_rising, is_vowel, offglide, onglide, plan_phrases, vowel_artic};
 use chimera::phonetics::sing::{SongOptions, SungNote, plan_song};
 use chimera::phonetics::syllables::{Lang, lyrics_in};
-use chimera::phonetics::{Segment, Syllable};
+use chimera::phonetics::{Intonation, Segment, Syllable};
 
 /// Finnish's 15 closing diphthongs, as its front end writes them, and the two vowels each moves
 /// between: falling, the first vowel held.
@@ -102,12 +102,17 @@ fn a_sung_opening_diphthong_holds_its_second_vowel() {
 
 // ---------------------------------------------------------------- the front end
 
+/// Whether a spoken segment is long: its length beyond the Finnish tempo every sound has.
+fn long(s: &Segment) -> bool {
+    s.length.is_some_and(|l| l / tempo(&s.ipa) > 1.5)
+}
+
 /// A word's segments as IPA: ˈ before the primary stressed vowel, ˌ before a secondary one, ː
 /// after a long sound.
 fn w(typed: &str) -> String {
     word(typed)
         .iter()
-        .map(|s| format!("{}{}{}", match s.stress { Some(1) => "ˈ", Some(2) => "ˌ", _ => "" }, s.ipa, if s.length.is_some() { "ː" } else { "" }))
+        .map(|s| format!("{}{}{}", match s.stress { Some(1) => "ˈ", Some(2) => "ˌ", _ => "" }, s.ipa, if long(s) { "ː" } else { "" }))
         .collect()
 }
 
@@ -172,6 +177,65 @@ fn a_long_sound_lasts_as_measured_in_the_plan() {
     assert!((karri[2].1 / kari[2].1 - 125.0 / 45.0).abs() < 1e-6, "{karri:?} {kari:?}");
     let (kefi, keffi) = (planned("kefi"), planned("keffi"));
     assert!((keffi[2].1 / kefi[2].1 - 162.5 / 72.5).abs() < 1e-6, "{keffi:?} {kefi:?}");
+}
+
+/// The test word's planned segments (ms) in Lehtonen's frame sentence, "Tätäkö ___ tarkoittaa?"
+fn in_frame(test_word: &str) -> Vec<(String, f64)> {
+    let phrases = to_phrases(&format!("Tätäkö {test_word} tarkoittaa?"));
+    assert_eq!(phrases.len(), 1);
+    let first = word("tätäkö").len();
+    let inputs = [PhraseInput { segments: phrases[0].segments.clone(), intonation: Some(phrases[0].intonation), pause: Some(phrases[0].pause) }];
+    let plan = plan_phrases(&inputs, &PlanOptions { body: BodyMix::MALE, ..Default::default() });
+    // a diphthong plans as two segments: count the test word's by what it plans to
+    let mut segs: Vec<(String, f64)> = plan.segments[first..].iter().map(|s| (s.ipa.clone(), (s.t1 - s.t0) * 1000.0)).collect();
+    segs.truncate(segs.len() - word("tarkoittaa").len() - 1);
+    segs
+}
+
+/// Within `tol` (a fraction) of what was measured.
+fn near(got: f64, measured: f64, tol: f64) -> bool {
+    (got / measured - 1.0).abs() <= tol
+}
+
+#[test]
+fn speech_takes_finnish_lengths_in_lehtonens_frame() {
+    // the stressed short vowel of /pVppVV/: 76 ms for every vowel, his mean (table 2); English's
+    // rules gave 112-172
+    for w in ["pappaa", "päppää", "poppoo", "pöppöö", "peppee", "puppuu", "pyppyy", "pippii"] {
+        let f = in_frame(w);
+        assert!(near(f[1].1, 76.0, 0.01), "{w}: {f:?}");
+    }
+    // the single medial consonants of /pa_a/ (table 6), and the long ones by their ratio
+    for (c, single, double) in [("p", 102.0, 191.0), ("t", 94.0, 197.0), ("k", 98.0, 205.0), ("s", 94.0, 190.0), ("m", 67.0, 142.0), ("n", 56.0, 134.0), ("l", 48.0, 124.0), ("r", 45.0, 125.0)] {
+        let (one, two) = (in_frame(&format!("pa{c}a")), in_frame(&format!("pa{c}{c}a")));
+        assert!(near(one[2].1, single, 0.01) && near(two[2].1, double, 0.01), "{c}: {one:?} {two:?}");
+    }
+    for (c, single) in [("h", 79.0), ("j", 83.0), ("v", 57.0), ("d", 51.0)] {
+        let one = in_frame(&format!("pa{c}a"));
+        assert!(near(one[2].1, single, 0.01), "{c}: {one:?}");
+    }
+    // what wasn't fitted lands near what he measured: a long first vowel (169 ms, table 2; this
+    // is 2 × 76 = 152, his p. 90 ratio, where table 2's own is 169 / 76 = 2.22), and the short
+    // vowel after a long syllable (44)
+    let paapa = in_frame("paapa");
+    assert!(near(paapa[1].1, 169.0, 0.11), "{paapa:?}");
+    assert!(near(paapa[3].1, 44.0, 0.25), "{paapa:?}");
+    // the diphthongs' whole length (table 5), fitted
+    for (d, ms) in [("paipi", 199.0), ("peipi", 172.0), ("puipi", 171.0), ("paupu", 185.0), ("päypy", 201.0), ("piupu", 177.0), ("puopo", 181.0), ("piepe", 162.0), ("pyöpö", 177.0)] {
+        let f = in_frame(d);
+        assert!(near(f[1].1 + f[2].1, ms, 0.01), "{d}: {f:?}");
+    }
+}
+
+#[test]
+fn finnish_text_makes_statement_phrases_with_one_word_per_word_end() {
+    let ph = to_phrases("Mitä kuuluu? Hyvää, kiitos.");
+    assert_eq!(ph.len(), 3);
+    // a question doesn't rise
+    assert!(ph.iter().all(|p| p.intonation == Intonation::Statement));
+    assert_eq!(ph[0].words, ["mitä", "kuuluu"]);
+    assert_eq!(ph[0].segments.iter().filter(|s| s.word_end == Some(true)).count(), 2);
+    assert_eq!((ph[0].pause, ph[1].pause), (0.35, 0.18));
 }
 
 #[test]
