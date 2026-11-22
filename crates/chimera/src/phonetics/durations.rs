@@ -15,8 +15,25 @@ use std::collections::BTreeMap;
 /// the next stop or affricate. The release and early closure both cut into the nucleus.
 const BETWEEN_STOPS_MIN_MS: f64 = 100.0;
 
-/// Klatt's inherent / minimum durations (ms).
+/// A long nucleus (a Finnish long vowel or diphthong) lasts this many times a short vowel in the
+/// same place: Lehtonen (1970, Aspects of Quantity in Standard Finnish, p. 90) measured a
+/// first-syllable V:VV ratio of 1:2.00 with each vowel's inherent duration controlled.
+pub const LONG_NUCLEUS: f64 = 2.0;
+
+/// Inherent / minimum durations (ms): Klatt's table, and a diphthong written with a non-syllabic
+/// second part (U+032F, Finnish "ɑi̯") as a long nucleus: its first vowel's × [`LONG_NUCLEUS`]
+/// (both scaled, so whatever the context the rules give it twice the first vowel's duration).
 fn table(ipa: &str) -> Option<(f64, f64)> {
+    if let Some(rest) = ipa.strip_suffix('\u{32F}') {
+        let second = rest.char_indices().nth(1)?.0;
+        let (inh, min) = klatt(&rest[..second])?;
+        return Some((inh * LONG_NUCLEUS, min * LONG_NUCLEUS));
+    }
+    klatt(ipa)
+}
+
+/// Klatt's inherent / minimum durations (ms).
+fn klatt(ipa: &str) -> Option<(f64, f64)> {
     Some(match ipa {
         // vowels
         "i" => (155.0, 55.0),

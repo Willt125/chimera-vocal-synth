@@ -118,6 +118,30 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "iəʊ" => &["i", "ə", "ʊ"],
         "uaɪ" => &["u", "a", "ɪ"],
         "ueɪ" => &["u", "e", "i"],
+        // Finnish's diphthongs, all falling: the first vowel holds and the second is reached at the
+        // end (Suomi, Toivanen & Ylitalo 2008, Finnish Sound Structure). They close fully, to [i u y]
+        // where English's aɪ aʊ stop at [ɪ ʊ]. Finnish's ie, uo and yö open and are falling too, so
+        // they can't be Mandarin's rising uo: the second part carries the non-syllabic mark (U+032F)
+        // in every key, which typed IPA never reaches (ipa.rs drops the mark), and English and
+        // Mandarin keep their entries as they were
+        "ɑi̯" => &["ɑ", "i"],
+        "ei̯" => &["e", "i"],
+        "oi̯" => &["o", "i"],
+        "ui̯" => &["u", "i"],
+        "yi̯" => &["y", "i"],
+        "æi̯" => &["æ", "i"],
+        "øi̯" => &["ø", "i"],
+        "ɑu̯" => &["ɑ", "u"],
+        "eu̯" => &["e", "u"],
+        "iu̯" => &["i", "u"],
+        "ou̯" => &["o", "u"],
+        "ey̯" => &["e", "y"],
+        "iy̯" => &["i", "y"],
+        "æy̯" => &["æ", "y"],
+        "øy̯" => &["ø", "y"],
+        "ie̯" => &["i", "e"],
+        "uo̯" => &["u", "o"],
+        "yø̯" => &["y", "ø"],
         _ => return None,
     })
 }
