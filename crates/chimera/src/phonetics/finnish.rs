@@ -29,6 +29,10 @@
 //! Spoken, each sound is scaled to Finnish lengths ([`tempo`]): the duration rules are English's
 //! (Klatt), which gave a stressed short [ɑ] 172 ms and a single [r] 103 ms where Lehtonen (1970)
 //! measured 79 and 45 in the same sentence.
+//!
+//! Speak reads numbers out ([`expand_numbers`]): "3721" is kolme tuhatta seitsemän sataa kaksi
+//! kymmentä yksi. Finnish writes that as one word but stresses each part's first syllable, so each
+//! part is said as a word of its own.
 
 use super::durations::LONG_NUCLEUS;
 use super::english::{Phrase, is_phrase_punct, split_keeping};
@@ -426,9 +430,10 @@ pub fn lyrics_to_syllables(text: &str) -> Vec<Syllable> {
 }
 
 /// Finnish text → phrases of spoken segments. Phrase punctuation breaks phrases as in English,
-/// and every phrase is a statement: a Finnish question doesn't rise (Kahara 2010).
+/// and every phrase is a statement: a Finnish question doesn't rise (Kahara 2010). Numbers are
+/// read out first.
 pub fn to_phrases(text: &str) -> Vec<Phrase> {
-    let text = text.replace('’', "'");
+    let text = expand_numbers(&text.replace('’', "'"));
     let mut phrases = Vec::new();
     let mut words: Vec<String> = Vec::new();
     let mut flush = |delim: &str, words: &mut Vec<String>| {
@@ -462,4 +467,111 @@ pub fn to_phrases(text: &str) -> Vec<Phrase> {
     }
     flush("", &mut words);
     phrases
+}
+
+// ---------------------------------------------------------------- numbers
+// Wikipedia, "Finnish numerals": teens add toista, tens and hundreds and thousands above one take
+// the partitive (kaksikymmentä, kaksisataa, kaksituhatta), and miljoona is written apart. miljardi
+// (10⁹) and the decimal comma's "pilkku" aren't on that page.
+const ONES: [&str; 10] = ["nolla", "yksi", "kaksi", "kolme", "neljä", "viisi", "kuusi", "seitsemän", "kahdeksan", "yhdeksän"];
+/// Each scale's word for one of it (no yksi before it, like sata) and for more (the partitive).
+const SCALES: [(u64, &str, &str); 3] = [(1_000_000_000, "miljardi", "miljardia"), (1_000_000, "miljoona", "miljoonaa"), (1_000, "tuhat", "tuhatta")];
+
+fn below_thousand(n: u64, out: &mut Vec<&'static str>) {
+    let (h, r) = ((n / 100) as usize, (n % 100) as usize);
+    match h {
+        0 => {}
+        1 => out.push("sata"),
+        _ => out.extend([ONES[h], "sataa"]),
+    }
+    match r {
+        0 => {}
+        1..=9 => out.push(ONES[r]),
+        10 => out.push("kymmenen"),
+        11..=19 => out.extend([ONES[r - 10], "toista"]),
+        _ => {
+            out.extend([ONES[r / 10], "kymmentä"]);
+            if r % 10 > 0 {
+                out.push(ONES[r % 10]);
+            }
+        }
+    }
+}
+
+/// Digits → Finnish number words, one per part (digit by digit from a trillion up).
+fn number_words(digits: &str) -> String {
+    let d = digits.trim_start_matches('0');
+    if d.is_empty() {
+        return ONES[0].into();
+    }
+    let Some(mut n) = d.parse::<u64>().ok().filter(|n| *n < 1_000_000_000_000) else {
+        return digits.bytes().map(|b| ONES[(b - b'0') as usize]).collect::<Vec<_>>().join(" ");
+    };
+    let mut out = Vec::new();
+    for (scale, one, more) in SCALES {
+        let q = n / scale;
+        if q == 1 {
+            out.push(one);
+        } else if q > 1 {
+            below_thousand(q, &mut out);
+            out.push(more);
+        }
+        n %= scale;
+    }
+    below_thousand(n, &mut out);
+    out.join(" ")
+}
+
+/// A space that groups digits in threes: Finnish writes 32 534 756, often with a no-break or thin space.
+fn is_group_space(c: char) -> bool {
+    matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\u{2009}')
+}
+
+/// Numbers in text → words. A space before exactly three digits groups thousands ("25 000"), but
+/// only after a first group of one to three digits, so "vuonna 1990 100" stays two numbers; a comma
+/// between digits is the decimal comma ("3,05" → "kolme pilkku nolla viisi").
+fn expand_numbers(t: &str) -> String {
+    let c: Vec<char> = t.chars().collect();
+    let digit = |i: usize| c.get(i).is_some_and(char::is_ascii_digit);
+    let mut out = String::with_capacity(t.len());
+    let mut i = 0;
+    while i < c.len() {
+        if !digit(i) {
+            out.push(c[i]);
+            i += 1;
+            continue;
+        }
+        let mut int = String::new();
+        while digit(i) {
+            int.push(c[i]);
+            i += 1;
+        }
+        if int.len() <= 3 {
+            while c.get(i).copied().is_some_and(is_group_space) && digit(i + 1) && digit(i + 2) && digit(i + 3) && !digit(i + 4) {
+                int.extend(&c[i + 1..i + 4]);
+                i += 4;
+            }
+        }
+        out.push(' ');
+        out.push_str(&number_words(&int));
+        if c.get(i) == Some(&',') && digit(i + 1) {
+            i += 1;
+            let mut frac = String::new();
+            while digit(i) {
+                frac.push(c[i]);
+                i += 1;
+            }
+            out.push_str(" pilkku");
+            let zeros = frac.len() - frac.trim_start_matches('0').len();
+            for _ in 0..zeros {
+                out.push_str(" nolla");
+            }
+            if zeros < frac.len() {
+                out.push(' ');
+                out.push_str(&number_words(&frac[zeros..]));
+            }
+        }
+        out.push(' ');
+    }
+    out
 }

@@ -373,3 +373,32 @@ fn finnish_lyrics_plan_as_a_song() {
     assert!(plan.end > 0.35 + notes.len() as f64 * 60.0 / bpm - 0.2, "{}", plan.end);
     assert!(plan.segments.iter().any(|s| s.ipa == "æ"));
 }
+
+#[test]
+fn numbers_are_read_out_one_word_per_part() {
+    let words = |t: &str| to_phrases(t).iter().flat_map(|p| p.words.clone()).collect::<Vec<_>>().join(" ");
+    // Wikipedia's examples: 3721, and 32 534 756 grouped by spaces with miljoonaa apart
+    assert_eq!(words("3721"), "kolme tuhatta seitsemän sataa kaksi kymmentä yksi");
+    assert_eq!(words("32 534 756"), "kolme kymmentä kaksi miljoonaa viisi sataa kolme kymmentä neljä tuhatta seitsemän sataa viisi kymmentä kuusi");
+    assert_eq!(words("1922"), "tuhat yhdeksän sataa kaksi kymmentä kaksi");
+    // one of a scale stands alone; teens take toista; ten is kymmenen
+    assert_eq!(words("100 1000 1000000"), "sata tuhat miljoona");
+    assert_eq!(words("11 19 10 20"), "yksi toista yhdeksän toista kymmenen kaksi kymmentä");
+    assert_eq!(words("2000000000"), "kaksi miljardia");
+    // a no-break space groups too; a first group of four digits isn't grouped with the next
+    assert_eq!(words("25\u{a0}000"), "kaksi kymmentä viisi tuhatta");
+    assert_eq!(words("vuonna 1990 100"), "vuonna tuhat yhdeksän sataa yhdeksän kymmentä sata");
+    assert_eq!(words("3,05"), "kolme pilkku nolla viisi");
+    assert_eq!(words("0"), "nolla");
+    assert_eq!(words("007"), "seitsemän");
+    // past the miljardit, digit by digit
+    assert_eq!(words("1000000000000"), "yksi nolla nolla nolla nolla nolla nolla nolla nolla nolla nolla nolla nolla");
+}
+
+#[test]
+fn a_number_part_is_stressed_on_its_first_syllable() {
+    let p = to_phrases("21");
+    let firsts: Vec<u8> = p[0].segments.iter().filter(|s| s.stress.is_some_and(|x| x > 0)).map(|s| s.stress.unwrap()).collect();
+    assert_eq!(p[0].words, ["kaksi", "kymmentä", "yksi"]);
+    assert_eq!(firsts, [1, 1, 1], "each part's first syllable takes primary stress");
+}

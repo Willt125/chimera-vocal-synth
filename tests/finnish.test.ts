@@ -27,6 +27,11 @@ describe("Finnish", () => {
     expect(tuli.every((s) => typeof s.length === "number")).toBe(true);
   });
 
+  test("numbers are read out, a word per part, and Speak shows those words", () => {
+    const phrases = finnishPhrases("Meitä on 25 000.");
+    expect(phrases[0].words).toEqual(["meitä", "on", "kaksi", "kymmentä", "viisi", "tuhatta"]);
+  });
+
   test("each word gets its span in the plan", () => {
     const phrases = finnishPhrases("Tänään on kaunis päivä.");
     const plan = planPhrases(phrases, { body: male, t0: 0 });
