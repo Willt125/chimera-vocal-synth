@@ -81,7 +81,8 @@ function kept(): { lyrics: string; lang: Lang; tune: string; tempo: number; key:
     if (!k) return d;
     return {
       lyrics: typeof k.lyrics === "string" ? k.lyrics : d.lyrics,
-      lang: k.lang === "tr" ? "tr" : d.lang,
+      // any language with opening words (every Lang: the Record makes each new one add its own)
+      lang: typeof k.lang === "string" && Object.hasOwn(DEFAULT_LYRICS_OF, k.lang) ? (k.lang as Lang) : d.lang,
       tune: TUNES.some((t) => t.id === k.tune) ? (k.tune as string) : d.tune,
       tempo: typeof k.tempo === "number" && k.tempo >= 0.5 && k.tempo <= 1.5 ? k.tempo : d.tempo,
       key: typeof k.key === "number" && Math.abs(k.key) <= 12 ? Math.round(k.key) : d.key,

@@ -500,11 +500,15 @@ for (const slowAt of ["48000", "any", "48000-gesture"]) {
     logs.push(`[video] clip ${dl.suggestedFilename()}: ${size} bytes`);
     if (size < 10000) errors.push(`[video] the clip is nearly empty (${size} bytes)`);
   }
-  // the words and the tune come back on reload
+  // the words, their language and the tune come back on reload (a saved language other than TR
+  // used to come back as EN)
+  const finnish = page.locator(".s-lyrics").getByRole("button", { name: "Finnish" });
+  await finnish.click();
   await page.reload({ waitUntil: "networkidle" });
   const words = await page.locator(".lyrics textarea").inputValue();
   const tune = await page.getByRole("combobox", { name: "Tune" }).inputValue();
-  if (words !== "one two three" || tune !== "playful") errors.push(`[video] the song didn't come back on reload: "${words}" to ${tune}`);
+  const lang = await finnish.getAttribute("aria-pressed");
+  if (words !== "one two three" || tune !== "playful" || lang !== "true") errors.push(`[video] the song didn't come back on reload: "${words}" to ${tune}, FI lit ${lang}`);
   await page.close();
 }
 

@@ -289,6 +289,23 @@ describe("Sing mode, live keys", () => {
     sing().setLyrics("Hello there");
   });
 
+  test("Finnish lyrics: FI swaps in Finnish opening words and reads long sounds as one syllable each", async () => {
+    const { DEFAULT_LYRICS } = await import("../src/ui/singing.ts");
+    voice = new WasmVoice(FS);
+    const sing = useSing.getState;
+    sing().setTune("joyful");
+    sing().setLyrics(DEFAULT_LYRICS);
+    sing().setLang("fi");
+    expect(sing().lyrics).toBe("Hei, olen ilmasta tehty ääni.");
+    sing().setLyrics("tuuli kantaa");
+    expect(sing().syllables.map((s) => s.text)).toEqual(["tuu", "li", "kan", "taa"]);
+    expect(await playTune("joyful", MALE, () => Promise.resolve())).toBe(true);
+    stopSinging();
+    sing().setLang("en");
+    sing().setTune("dreamy");
+    sing().setLyrics("Hello there");
+  });
+
   test("empty lyrics sing the tune on la, highlighting nothing", async () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;
