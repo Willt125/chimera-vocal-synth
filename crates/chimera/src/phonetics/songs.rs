@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use super::syllables::Lang;
+
 /// octave shift per body
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +19,8 @@ pub struct DemoSong {
     pub name: &'static str,
     pub bpm: f64,
     pub lyrics: &'static str,
+    /// the language Latin-script lyrics are read in (other scripts route themselves)
+    pub lang: Lang,
     pub notes: &'static [[f64; 2]],
     /// octave shift per body
     pub octave: SongOctave,
@@ -29,6 +33,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "Made of air",
         bpm: 84.0,
         lyrics: "Breathe in, breathe out, I am made of air. Tongue and lips and throat, singing anywhere.",
+        lang: Lang::En,
         notes: &[
             [64.0, 1.0], [60.0, 1.0], [62.0, 1.0], [57.0, 1.0],
             [57.0, 0.5], [60.0, 0.5], [64.0, 1.0], [62.0, 0.5], [60.0, 1.5],
@@ -42,6 +47,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "Twinkle, twinkle",
         bpm: 100.0,
         lyrics: "Twinkle twinkle little star, how I wonder what you are.",
+        lang: Lang::En,
         notes: &[
             [60.0, 1.0], [60.0, 1.0], [67.0, 1.0], [67.0, 1.0], [69.0, 1.0], [69.0, 1.0], [67.0, 2.0],
             [65.0, 1.0], [65.0, 1.0], [64.0, 1.0], [64.0, 1.0], [62.0, 1.0], [62.0, 1.0], [60.0, 2.0],
@@ -54,6 +60,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "Ночной ветер",
         bpm: 112.0,
         lyrics: "Но́чью ве́тер ти́хо поёт. Лу́нный све́т над ле́сом плывёт.",
+        lang: Lang::En,
         notes: &[
             [64.0, 1.0], [62.0, 0.5], [60.0, 0.5], [59.0, 1.0], [60.0, 1.0], [62.0, 1.0], [59.0, 1.0], [57.0, 2.0],
             [60.0, 1.0], [62.0, 0.5], [64.0, 1.5], [65.0, 1.0], [64.0, 0.5], [62.0, 0.5], [59.0, 1.0], [57.0, 2.0],
@@ -65,6 +72,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "Daisy Bell",
         bpm: 175.0,
         lyrics: "daisy daisy give me your answer do i'm half crazy all for the love of you it won't be a stylish marriage i can't afford a carriage but you'll look sweet upon the seat of a bicycle built for two",
+        lang: Lang::En,
         notes: &[
             [66.0, 3.0], [63.0, 3.0], [59.0, 3.0], [54.0, 3.0],
             [56.0, 1.0], [58.0, 1.0], [59.0, 1.0], [56.0, 2.0],
@@ -89,6 +97,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "さくら さくら",
         bpm: 112.0,
         lyrics: "さくら さくら、やよいの そらーわ、みわたす かぎーり、かすみか くもーか、においぞ いずーる、いざや いざや、みにゆー かん。",
+        lang: Lang::En,
         notes: &[
             [69.0, 1.0], [69.0, 1.0], [71.0, 2.0],
             [69.0, 1.0], [69.0, 1.0], [71.0, 2.0],
@@ -114,6 +123,7 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         name: "送别",
         bpm: 72.0,
         lyrics: "长亭 - 外，古道边，芳草 - 碧连 - 天。晚风 - 拂柳笛声残，夕阳 - 山外山。天之涯，地之 - 角，知 - 交 - 半 - 零 - 落。一壶 - 浊酒尽余欢，今宵 - 别梦寒。",
+        lang: Lang::En,
         notes: &[
             [67.0, 1.0], [64.0, 0.5], [67.0, 0.5], [72.0, 2.0], [69.0, 1.0], [72.0, 1.0], [67.0, 2.0],
             [67.0, 1.0], [60.0, 0.5], [62.0, 0.5], [64.0, 1.0], [62.0, 0.5], [60.0, 0.5], [62.0, 4.0],
@@ -123,6 +133,25 @@ pub static DEMO_SONGS: &[DemoSong] = &[
             [69.0, 0.5], [71.0, 0.5], [72.0, 0.5], [69.0, 0.5], [69.0, 0.5], [67.0, 0.5], [64.0, 0.5], [60.0, 0.5], [62.0, 4.0],
             [67.0, 1.0], [64.0, 0.5], [67.0, 0.5], [72.0, 1.5], [71.0, 0.5], [69.0, 1.0], [72.0, 1.0], [67.0, 2.0],
             [67.0, 1.0], [62.0, 0.5], [64.0, 0.5], [65.0, 1.5], [59.0, 0.5], [60.0, 4.0],
+        ],
+        octave: SongOctave { male: -1.0, female: 0.0, child: 0.0 },
+    },
+    DemoSong {
+        // Narvan marssi, the first half of the first stanza. The tune is anonymous, in print by
+        // 1797 (a Swedish piano book, as the march played as Charles XII approached Narva); the
+        // words are Erik Gustaf Geijer's (1818) in Alpo Noponen's Finnish (Noponen died 1927), as
+        // printed by vahvike.fi. The notes are the melody line only, from the contributor's TTBB
+        // version of Heikki Varis's SATB setting on Soundslice, an octave up to the female
+        // register. "tiel~tä" and "kal~veten" hold their first syllable over two notes.
+        name: "Narvan marssi",
+        bpm: 53.0,
+        lyrics: "Herkkäin muistoin tiel~tä nyt taivu, hetken riemu kal~veten haivu, synkkyys yön meidän mieliin vaivu, kun nyt varjoille lauletaan.",
+        lang: Lang::Fi,
+        notes: &[
+            [69.0, 1.0], [70.0, 1.0], [66.0, 1.0], [67.0, 1.0], [69.0, 0.5], [70.0, 0.5], [69.0, 0.5], [67.0, 0.5], [66.0, 1.0], [62.0, 1.0],
+            [69.0, 1.0], [70.0, 1.0], [66.0, 1.0], [67.0, 1.0], [69.0, 0.5], [70.0, 0.5], [69.0, 0.5], [67.0, 0.5], [66.0, 1.0], [62.0, 1.0],
+            [70.0, 1.0], [74.0, 1.0], [69.0, 1.0], [74.0, 0.5], [74.0, 0.5], [70.0, 1.0], [67.0, 1.0], [66.0, 1.0], [62.0, 1.0],
+            [67.0, 1.0], [67.0, 1.0], [69.0, 1.0], [66.0, 0.5], [66.0, 0.5], [67.0, 1.0], [67.0, 1.0], [67.0, 2.0],
         ],
         octave: SongOctave { male: -1.0, female: 0.0, child: 0.0 },
     },

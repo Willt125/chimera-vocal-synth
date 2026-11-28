@@ -313,7 +313,7 @@ pub fn song(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     };
 
     for song in DEMO_SONGS {
-        let syl = lyrics_in(song.lyrics, &g, &zh_lex, Lang::En);
+        let syl = lyrics_in(song.lyrics, &g, &zh_lex, song.lang);
         let octave = match body_name {
             "female" => song.octave.female,
             "child" => song.octave.child,

@@ -402,3 +402,29 @@ fn a_number_part_is_stressed_on_its_first_syllable() {
     assert_eq!(p[0].words, ["kaksi", "kymmentä", "yksi"]);
     assert_eq!(firsts, [1, 1, 1], "each part's first syllable takes primary stress");
 }
+
+#[test]
+fn the_demo_song_has_a_note_per_syllable_read_as_finnish() {
+    use chimera::phonetics::songs::DEMO_SONGS;
+    let song = DEMO_SONGS.iter().find(|s| s.lang == Lang::Fi).expect("a Finnish demo song");
+    let syl = lyrics_to_syllables(song.lyrics);
+    let texts: Vec<&str> = syl.iter().map(|s| s.text.as_str()).collect();
+    assert_eq!(syl.len(), song.notes.len(), "{texts:?}");
+    // the lines' first syllables fall on the phrase starts (beats 0, 8, 16, 24), and the held
+    // syllables on the two eighth-note pairs Geijer's Swedish holds too (fly-, ble-)
+    let at = |i: usize| song.notes[..i].iter().map(|n| n[1]).sum::<f64>();
+    let starts: Vec<f64> = [0, 10, 20, 29].iter().map(|&i| at(i)).collect();
+    assert_eq!(starts, [0.0, 8.0, 16.0, 24.0]);
+    assert_eq!([texts[0], texts[10], texts[20], texts[29]], ["Herk", "het", "synk", "kun"]);
+    assert_eq!(syl.iter().enumerate().filter(|(_, s)| s.melisma == Some(true)).map(|(i, _)| i).collect::<Vec<_>>(), [5, 15]);
+    assert_eq!([texts[4], texts[14]], ["tiel", "kal"]);
+    // held inside the word, which stays whole: tieltä's and kalveten's later syllables unstressed
+    assert_eq!([&syl[6], &syl[16], &syl[17]].map(|s| (s.text.as_str(), s.nucleus.stress)), [("tä", Some(0)), ("ve", Some(0)), ("ten", Some(0))]);
+    assert!(!syl[4].word_end && !syl[5].word_end && syl[6].word_end);
+    // a long vowel or diphthong is one note: "taan" ends the song on the long last note
+    assert_eq!(*texts.last().unwrap(), "taan");
+    assert_eq!(song.notes.last().unwrap()[1], 2.0);
+    // Latin script read as English would have made other syllables
+    let english = chimera::phonetics::syllables::lyrics_to_syllables(song.lyrics, &chimera::phonetics::english::EnglishG2P::new());
+    assert_ne!(english.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), texts);
+}

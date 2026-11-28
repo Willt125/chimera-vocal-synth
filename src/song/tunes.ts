@@ -7,6 +7,7 @@
  * with their own words.
  */
 import { DEMO_SONGS } from "../wasm/engine.ts";
+import type { Lang } from "../wasm/types.ts";
 
 export interface Tune {
   id: string;
@@ -16,6 +17,8 @@ export interface Tune {
   phrases: [number, number][][];
   /** a demo song's own words: choosing it puts them in the lyrics, and Sing sings them a syllable to a note */
   lyrics?: string;
+  /** the language a demo song's words are read in */
+  lang?: Lang;
 }
 
 /** the demo songs the moods take their melodies from */
@@ -96,6 +99,7 @@ const SONGS: Tune[] = DEMO_SONGS.filter((d) => !borrowed.has(d.name)).map((d) =>
   octave: d.octave,
   phrases: [d.notes.map(([m, b]): [number, number] => [m, b])],
   lyrics: d.lyrics,
+  lang: d.lang,
 }));
 
 export const TUNES: readonly Tune[] = [...MOODS, ...SONGS];

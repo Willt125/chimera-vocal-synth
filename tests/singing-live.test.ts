@@ -306,6 +306,22 @@ describe("Sing mode, live keys", () => {
     sing().setLyrics("Hello there");
   });
 
+  test("a Finnish demo song brings its words read as Finnish, and the player's language comes back with a mood", async () => {
+    voice = new WasmVoice(FS);
+    const sing = useSing.getState;
+    sing().setTune("joyful");
+    sing().setLyrics("Hello there");
+    sing().setTune("song:Narvan marssi");
+    expect(sing().lang).toBe("fi");
+    expect(sing().syllables.slice(0, 4).map((s) => s.text)).toEqual(["Herk", "käin", "muis", "toin"]);
+    expect(await playTune("song:Narvan marssi", MALE, () => Promise.resolve())).toBe(true);
+    stopSinging();
+    sing().setTune("joyful");
+    expect(sing().lang).toBe("en");
+    expect(sing().lyrics).toBe("Hello there");
+    sing().setTune("dreamy");
+  });
+
   test("empty lyrics sing the tune on la, highlighting nothing", async () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;
