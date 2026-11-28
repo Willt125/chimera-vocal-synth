@@ -100,6 +100,25 @@ fn finnish_boundary_retiming_does_not_touch_other_scripts() {
 }
 
 #[test]
+fn a_hold_inside_a_word_keeps_the_diphthong_offglide_share_too() {
+    // "~" inside a word (yö~nä holds yö) builds its held note apart from a lone mark's: it must
+    // carry the share as well, or the held note sings the diphthong's halves by the default split
+    let syls = lyrics_to_syllables("yö~nä");
+    assert_eq!(syls.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), ["yö", "~", "nä"]);
+    assert_eq!(syls[0].offglide_share, Some(0.60));
+    assert_eq!(syls[1].offglide_share, Some(0.60));
+    assert!(!syls[0].word_end && !syls[1].word_end && syls[2].word_end, "still one word");
+}
+
+#[test]
+fn a_hold_inside_a_hyphenated_word_holds_the_syllable_it_falls_in() {
+    // review: the hyphen was counted as a letter, so the hold landed a syllable late (after "ne")
+    let texts = |t: &str| lyrics_to_syllables(t).iter().map(|s| s.text.clone()).collect::<Vec<_>>();
+    assert_eq!(texts("lasten-huo~ne"), ["las", "ten", "huo", "~", "ne"]);
+    assert_eq!(texts("lasten-huone"), ["las", "ten", "huo", "ne"]);
+}
+
+#[test]
 fn melismas_preserve_diphthong_offglide_share() {
     let syls = lyrics_to_syllables("yö -");
     assert_eq!(syls.len(), 2);
