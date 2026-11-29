@@ -5,7 +5,7 @@ for both tabs, kept on the device with Sing's words. Finnish is written in Latin
 lyrics router can't tell it from English by script
 ([language-front-ends.md](language-front-ends.md)); English stays the default. Toned pinyin,
 Hangul, Cyrillic and Han characters in the same lyrics still go to their own front ends. The demo
-song **Narvan marssi** is in Finnish and chooses FI itself.
+songs **Narvan marssi** and **Maamme** are in Finnish and choose FI themselves.
 
 `crates/chimera/src/phonetics/finnish.rs` reads the spelling by rule, with no dictionary, onto
 the existing inventory (no new sounds). Finnish spelling is close to one letter per sound; what
@@ -76,7 +76,7 @@ yksi*. Finnish writes that as one word, but a number's parts each take stress on
 syllable, as a compound's do, and one twelve-syllable word would put it on alternate syllables
 instead.
 
-## The demo song
+## The demo songs
 
 **Narvan marssi** is the first half of the first stanza (four lines, 37 notes, 53 bpm):
 
@@ -88,6 +88,17 @@ instead.
 - **Held notes:** *tiel~tä* and *kal~veten* each hold their first syllable across an eighth-note
   pair, placed by ear
   (tie-el-tä): the score doesn't show where.
+
+**Maamme** is the first stanza, six lines, 48 notes at 65 bpm. The repeat of its second half is
+left out.
+
+- **Tune:** Fredrik Pacius (1848).
+- **Words:** Paavo Cajander's Finnish (1889) of Johan Ludvig Runeberg's "Vårt land".
+- **Notes:** the tenor line of a TBB setting (tenor, baritone, bass), which carries the tune.
+- **Commas:** they come only at the line ends. Each comma starts a phrase with a breath of its own,
+  and *Oi maamme, Suomi,* would breathe after an eighth note.
+- **Held notes:** *laaksoa ~*, *ei ~* and *ran~taa ~* hold where the tune has more notes than the
+  words have syllables.
 
 ## Sources
 

@@ -155,4 +155,26 @@ pub static DEMO_SONGS: &[DemoSong] = &[
         ],
         octave: SongOctave { male: -1.0, female: 0.0, child: 0.0 },
     },
+    DemoSong {
+        // Maamme, the first stanza without the repeat of its second half (public domain): Fredrik
+        // Pacius's tune (1848) to Paavo Cajander's Finnish (1889) of Runeberg's "Vårt land". The
+        // notes are the tenor line of the contributor's TBB setting (tenor, baritone, bass), an
+        // octave up to the female register; its staccato eighths are written as plain eighths.
+        // Commas only at the line ends, where the breaths go: each comma is a phrase with its own
+        // breath. Held syllables (laaksoa ~, ei ~, ran~taa ~) are where the notes outnumber the
+        // syllables.
+        name: "Maamme",
+        bpm: 65.0,
+        lyrics: "Oi maamme Suomi synnyinmaa, soi sana kultainen! Ei laaksoa ~ ei ~ kukkulaa, ei vettä ran~taa ~ rakkaampaa, kuin kotimaa tää pohjoinen, maa kallis isien!",
+        lang: Lang::Fi,
+        notes: &[
+            [69.0, 0.5], [66.0, 0.5], [67.0, 0.5], [69.0, 1.5], [74.0, 0.5], [76.0, 0.75], [69.0, 0.25], [78.0, 2.0],
+            [74.0, 1.0], [71.0, 0.75], [76.0, 0.25], [74.0, 1.0], [73.0, 1.0], [74.0, 2.0],
+            [69.0, 1.0], [76.0, 0.75], [74.0, 0.25], [73.0, 0.5], [71.0, 0.5], [69.0, 0.5], [67.0, 0.5], [66.0, 0.5], [71.0, 0.5], [69.0, 1.0],
+            [69.0, 1.0], [76.0, 0.75], [74.0, 0.25], [73.0, 0.5], [71.0, 0.5], [69.0, 0.5], [67.0, 0.5], [66.0, 0.5], [71.0, 0.5], [69.0, 1.5],
+            [69.0, 0.5], [74.0, 0.75], [69.0, 0.25], [66.0, 0.5], [69.0, 0.5], [74.0, 0.5], [76.0, 0.5], [78.0, 2.0],
+            [74.0, 1.0], [71.0, 0.75], [76.0, 0.25], [74.0, 1.0], [73.0, 1.0], [74.0, 2.0],
+        ],
+        octave: SongOctave { male: -1.0, female: 0.0, child: 0.0 },
+    },
 ];
