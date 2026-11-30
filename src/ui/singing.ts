@@ -17,7 +17,7 @@ import { EXHALE_LABEL } from "../wasm/engine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { isLatin, TUNES } from "../song/tunes.ts";
-import { fitSong, la } from "../song/fit.ts";
+import { fitSong, la, asWrittenNotes, isRest } from "../song/fit.ts";
 
 /** A note on the piano roll, on the voice clock (s); t1 is null while it is held. */
 export interface RollNote {
@@ -213,7 +213,7 @@ export function sungNow(): { key: unknown; text: string } | null {
   if (d) {
     if (d.offset === null) return null;
     const t = now() - d.offset;
-    // notes follow one another without a gap, so a melisma's syllable stays put
+    // notes follow one another without a gap (but at a rest), so a melisma's syllable stays put
     const k = d.times.findIndex(([a, b]) => t >= a && t < b);
     return k < 0 ? null : { key: `${d.id}:${d.parent[k]}`, text: d.shown[k] };
   }
@@ -429,14 +429,9 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const own = lyricsToSyllables(st.lyrics, st.lang);
   const words = own.length ? own : lyricsToSyllables(la(tune), st.lang);
   const shift = tune.octave[nearestBody(body)] * 12 + st.key;
-  // a demo song's own words, unedited: a syllable to each note as written (as `chimera render song`)
+  // a demo song's own words, unedited: a syllable to each note as written, rests kept (as `chimera render song`)
   const { notes, from } =
-    tune.lyrics !== undefined && st.lyrics === tune.lyrics && own.length
-      ? {
-          notes: tune.phrases[0].map(([midi, beats], i) => ({ midi: midi + shift, beats, syl: own[i % own.length] })),
-          from: tune.phrases[0].map((_, i) => i % own.length),
-        }
-      : fitSong(tune, words, shift);
+    tune.lyrics !== undefined && st.lyrics === tune.lyrics && own.length ? asWrittenNotes(tune.phrases[0], own, shift) : fitSong(tune, words, shift);
   if (!notes.length) return false;
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
@@ -444,16 +439,21 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
-  const times = notes.map((n): [number, number] => {
+  const allTimes = notes.map((n): [number, number] => {
     const a = t;
     t += n.beats * beat;
     return [a, t];
   });
   const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  // the roll, the mouth and the lyrics' cursor follow the sounding notes: a rest shows nothing
+  const keep = notes.map((_, i) => i).filter((i) => !isRest(notes[i].midi));
+  const sung = keep.map((i) => notes[i]);
+  const times = keep.map((i) => allTimes[i]);
   const parent: number[] = [];
-  notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
-  const shown = parent.map((p) => written(notes[p].syl));
-  demoRun = { id: planId, times, midi: notes.map((n) => n.midi), text: notes.map((n) => n.syl.text), shown, parent, from: own.length ? from : from.map(() => -1), end: plan.end, offset: null, hooks };
+  sung.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
+  const shown = parent.map((p) => written(sung[p].syl));
+  const sungFrom = keep.map((i) => (own.length ? from[i] : -1));
+  demoRun = { id: planId, times, midi: sung.map((n) => n.midi), text: sung.map((n) => n.syl.text), shown, parent, from: sungFrom, end: plan.end, offset: null, hooks };
   useSing.setState({ syllables: own, cursor: Math.min(st.cursor, Math.max(0, own.length - 1)), playing: tune.id, at: -1 });
   return true;
 }
