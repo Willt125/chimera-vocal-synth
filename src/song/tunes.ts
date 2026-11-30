@@ -24,6 +24,7 @@ export const SONG_LANG: Readonly<Record<string, SongLang>> = {
   "Ночной ветер": "ru",
   "さくら さくら": "ja",
   "送别": "zh",
+  Maamme: "fi",
 };
 
 /** the languages EN/TR/FI chooses between (a Lang added to the engine must be added here too) */

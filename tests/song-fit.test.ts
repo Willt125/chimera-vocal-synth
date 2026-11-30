@@ -111,6 +111,18 @@ describe("a whole song", () => {
     expect(ns.map((n) => [n.midi, n.beats])).toEqual([[60, 2], [62, 1], [64, 1]]);
     expect(beats(ns)).toBe(4);
   });
+  test("a demo song's own words keep its rests: Maamme's eighth rest before \"kuin\"", () => {
+    const t = TUNES.find((x) => x.name === "Maamme")!;
+    const own = lyricsToSyllables(t.lyrics!, "fi");
+    const { notes: ns, from } = asWrittenNotes(t.phrases[0], own, -12);
+    expect(ns.length).toBe(t.phrases[0].length);
+    expect([ns[34].midi, ns[34].beats, from[34]]).toEqual([0, 0.5, -1]);
+    expect(ns[33].midi).toBe(t.phrases[0][33][0] - 12);
+    // every syllable once, in order, on the sounding notes
+    expect(from.filter((k) => k >= 0)).toEqual(own.map((_, i) => i));
+    expect(ns.filter((n) => n.midi > 0).map((n) => n.syl.text)).toEqual(texts(own));
+    expect(ns[35].syl.text).toBe("kuin");
+  });
   test("a user's own held vowel (-) stays a held vowel", () => {
     const { notes: ns } = fitSong(TUNES[1], lyricsToSyllables("oh - my darling one two three"));
     expect(ns[1].syl.melisma).toBe(true);

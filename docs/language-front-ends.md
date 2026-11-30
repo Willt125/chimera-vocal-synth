@@ -43,7 +43,9 @@ and full-width `，。！？`) and word ends.
 
 Script can't tell Latin-script languages apart, so the player chooses which front end reads Latin
 script: English unless Turkish or Finnish is chosen (`Lang` in `syllables.rs`; EN/TR/FI in Speak
-and Sing). Toned pinyin and the other scripts are routed as before whichever is chosen.
+and Sing). A demo song declares its own (`SONG_LANG` in `src/song/tunes.ts` for Sing, so choosing
+it sets the language; `DemoSong::lang` for `chimera render song`).
+Toned pinyin and the other scripts are routed as before whichever is chosen.
 
 Pinyin and English share the Latin alphabet, so a front end may **decline** a word it scanned
 (`FrontEnd::claims`). The others then read that word as they would without it, and the one that

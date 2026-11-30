@@ -324,3 +324,40 @@ fn labial_nasal_and_gn_assimilation() {
     let sung_mag = lyrics_to_syllables("magneetti");
     assert_eq!(sung_mag[0].coda.last().map(|s| s.ipa.as_str()), Some("ŋ"));
 }
+
+#[test]
+fn maamme_has_a_note_per_syllable_its_lines_on_their_phrases() {
+    use chimera::phonetics::songs::DEMO_SONGS;
+    let song = DEMO_SONGS.iter().find(|s| s.name == "Maamme").expect("Maamme");
+    assert_eq!(song.lang, Lang::Fi);
+    let syl = lyrics_to_syllables(song.lyrics);
+    let texts: Vec<&str> = syl.iter().map(|s| s.text.as_str()).collect();
+    // one rest: the fourth line's last note is a quarter, then an eighth rest before "kuin" (the
+    // contributor's corrected MIDI; it was a dotted quarter)
+    let rests: Vec<usize> = song.notes.iter().enumerate().filter(|(_, n)| n[0] <= 0.0).map(|(i, _)| i).collect();
+    assert_eq!(rests, [34]);
+    assert_eq!([song.notes[33], song.notes[34]], [[69.0, 1.0], [0.0, 0.5]]);
+    // a syllable to each sounding note; at(i): the beat syllable i starts on
+    let sounding: Vec<usize> = (0..song.notes.len()).filter(|i| song.notes[*i][0] > 0.0).collect();
+    assert_eq!(syl.len(), sounding.len(), "{texts:?}");
+    let at = |i: usize| song.notes[..sounding[i]].iter().map(|n| n[1]).sum::<f64>();
+    // each line starts where the tenor line's phrase does (the pickup at 0), and ends a phrase
+    let lines = [0, 8, 14, 24, 34, 42];
+    assert_eq!(lines.map(at), [0.0, 6.5, 12.5, 18.5, 25.0, 30.5]);
+    assert_eq!(lines.map(|i| texts[i]), ["Oi", "soi", "Ei", "ei", "kuin", "maa"]);
+    let ends: Vec<usize> = syl.iter().enumerate().filter(|(_, s)| s.phrase_end).map(|(i, _)| i).collect();
+    assert_eq!(ends, [7, 13, 23, 33, 41, 47]);
+    // held: laaksoa's a, ei, and rantaa's two syllables, rantaa still one word stressed on ran
+    let held: Vec<usize> = syl.iter().enumerate().filter(|(_, s)| s.melisma == Some(true)).map(|(i, _)| i).collect();
+    assert_eq!(held, [18, 20, 28, 30]);
+    assert_eq!([texts[17], texts[19], texts[27], texts[29]], ["a", "ei", "ran", "taa"]);
+    assert_eq!(syl[29].nucleus.stress, Some(0));
+    assert!(!syl[27].word_end && !syl[28].word_end && syl[30].word_end);
+    // a diphthong is one note (Suo, kuin, joi), and isien's ie, past the first syllable, is two
+    assert_eq!([texts[3], texts[34], texts[40]], ["Suo", "kuin", "joi"]);
+    assert_eq!(&texts[45..], ["i", "si", "en"]);
+    assert_eq!(song.notes.last().unwrap()[1], 2.0);
+    // Latin script read as English would have made other syllables
+    let english = chimera::phonetics::syllables::lyrics_to_syllables(song.lyrics, &chimera::phonetics::english::EnglishG2P::new());
+    assert_ne!(english.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(), texts);
+}

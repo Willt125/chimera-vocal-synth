@@ -330,6 +330,37 @@ describe("Sing mode, live keys", () => {
     sing().setLyrics("Hello there");
   });
 
+  test("a Latin-script demo song's language is the same in SONG_LANG and the engine's catalog", async () => {
+    // the engine reads a song's Latin letters in its own `lang` (render song); the page declares
+    // it in SONG_LANG (picking the song sets it), and the two must agree
+    const { SONG_LANG, isLatin } = await import("../src/song/tunes.ts");
+    const { DEMO_SONGS } = await import("../src/wasm/engine.ts");
+    const checked: string[] = [];
+    for (const d of DEMO_SONGS) {
+      const l = SONG_LANG[d.name];
+      if (!isLatin(l)) continue;
+      expect(d.lang, d.name).toBe(l);
+      checked.push(d.name);
+    }
+    expect(checked).toContain("Maamme");
+  });
+
+  test("a Finnish demo song brings its words read as Finnish, and the player's language comes back with a mood", async () => {
+    voice = new WasmVoice(FS);
+    const sing = useSing.getState;
+    sing().setTune("joyful");
+    sing().setLyrics("Hello there");
+    sing().setTune("song:Maamme");
+    expect(sing().lang).toBe("fi");
+    expect(sing().syllables.slice(0, 4).map((s) => s.text)).toEqual(["Oi", "maam", "me", "Suo"]);
+    expect(await playTune("song:Maamme", MALE, () => Promise.resolve())).toBe(true);
+    stopSinging();
+    sing().setTune("joyful");
+    expect(sing().lang).toBe("en");
+    expect(sing().lyrics).toBe("Hello there");
+    sing().setTune("dreamy");
+  });
+
   test("empty lyrics sing the tune on la, highlighting nothing", async () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;

@@ -322,7 +322,7 @@ pub fn song(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     };
 
     for song in DEMO_SONGS {
-        let syl = lyrics_in(song.lyrics, &g, &zh_lex, Lang::En);
+        let syl = lyrics_in(song.lyrics, &g, &zh_lex, song.lang);
         let octave = match body_name {
             "female" => song.octave.female,
             "child" => song.octave.child,
@@ -1000,7 +1000,7 @@ mod tests {
         let g = g2p().unwrap();
         let lex = zh().unwrap();
         for song in DEMO_SONGS {
-            let syl = lyrics_in(song.lyrics, &g, &lex, Lang::En);
+            let syl = lyrics_in(song.lyrics, &g, &lex, song.lang);
             let notes = demo_song_notes(song, &syl, 0.0).unwrap();
             assert_eq!(notes.len(), song.notes.len(), "{}", song.name);
         }
