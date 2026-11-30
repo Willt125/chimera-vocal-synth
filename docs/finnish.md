@@ -20,8 +20,8 @@ needs care is length, which tells *tuli* (fire), *tuuli* (wind) and *tulli* (cus
   ken-gät).
 - `~` inside a word holds the syllable it falls in onto the next note, and the word is still read
   whole: `tiel~tä` holds *tiel* over two notes (its l closes the second) and sings *tä* on the
-  third, still one word with one stress. `-` or `~` alone holds the word before it.
-  Hyphens split a word your way.
+  third, still one word with one stress. `-` or `~` alone holds the word before it, before a comma
+  too (`kukkulaa ~,`). Hyphens split a word your way.
 - An apostrophe makes a syllable break, as in Finnish spelling (*vaa'an*).
 - Numbers are read out in Speak ("25 000" → "kaksi kymmentä viisi tuhatta", below).
 

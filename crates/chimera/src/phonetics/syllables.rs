@@ -275,7 +275,10 @@ fn lyric_tokens(text: &str, front_ends: &[&dyn FrontEnd]) -> Vec<Token> {
             i = j;
             continue;
         }
-        let melisma = (c == '~' || c == '-') && (i == 0 || js_is_space(s[i - 1])) && (i + 1 == s.len() || js_is_space(s[i + 1]));
+        // a "-" or "~" standing alone, though punctuation may follow it ("laa ~,": dropped before,
+        // and the song came out a syllable short). On a word's edge ("~f", "g~") it holds nothing
+        let melisma = (c == '~' || c == '-') && (i == 0 || js_is_space(s[i - 1]))
+            && (i + 1 == s.len() || js_is_space(s[i + 1]) || is_lyric_punct(s[i + 1]));
         if melisma || is_lyric_punct(c) {
             out.push(Token::Mark(c));
         }
