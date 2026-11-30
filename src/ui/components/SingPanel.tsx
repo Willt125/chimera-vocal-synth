@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
-import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES, ensureDictionary } from "../singing.ts";
+import { useSing, playTune, stopSinging, soundingSyllable, sungNow, ensureDictionary } from "../singing.ts";
+import { tunesFor } from "../../song/tunes.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { mouthWords } from "../mouthWords.ts";
@@ -12,7 +13,7 @@ import { Menu } from "./Controls.tsx";
 import { PianoRoll } from "./PianoRoll.tsx";
 import { SpectrumView } from "./SpectrumView.tsx";
 import { Chip, Screen } from "./Screen.tsx";
-import { LangPick } from "./LangPick.tsx";
+import { LangPick, SING_LANGS } from "./LangPick.tsx";
 import { EncoderPages } from "./Encoder.tsx";
 import { noteName } from "./VoiceControls.tsx";
 import type { InfoFn } from "./AnatomyView.tsx";
@@ -90,11 +91,11 @@ function Lyrics() {
   );
 }
 
-/** The language Latin-script words are read in, in Sing and Speak (other scripts are read by their own). */
+/** The lyrics' language: it swaps the opening line for its own and lists its songs in the tune menu. */
 function LyricsLang() {
   const lang = useSing((s) => s.lang);
   const setLang = useSing((s) => s.setLang);
-  return <LangPick value={lang} onChange={setLang} />;
+  return <LangPick langs={SING_LANGS} value={lang} onChange={setLang} />;
 }
 
 function SongControls() {
@@ -153,6 +154,7 @@ function SingActions() {
   const playing = useSing((s) => s.playing);
   const tune = useSing((s) => s.tune);
   const setTune = useSing((s) => s.setTune);
+  const lang = useSing((s) => s.lang);
   const [pending, setPending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<{ file: File; url: string } | null>(null);
@@ -236,7 +238,11 @@ function SingActions() {
         label="Tune"
         icon="note"
         value={tune}
-        options={TUNES.map((t) => ({ value: t.id, label: t.name }))}
+        options={tunesFor(lang).map((t) => ({
+          value: t.id,
+          label: t.name,
+          group: t.lang ? `Songs in ${SING_LANGS.find((l) => l.value === lang)!.name}` : "Tunes, any words",
+        }))}
         onChange={(id) => {
           setTune(id);
           if ((playing || pending) && !recording) sing(id);

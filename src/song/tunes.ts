@@ -4,9 +4,27 @@
  * Notes are [midi, beats], at the female voice's pitch; `octave` shifts the other bodies, as the
  * demo songs do. Phrases end on a long note: the breath before the next line comes out of it.
  * After the moods come the engine's other demo songs (contributed ones among them), by name and
- * with their own words.
+ * with their own words, each in its language: the menu lists the moods and the songs in the
+ * language chosen.
  */
-import { DEMO_SONGS } from "../wasm/engine.ts";
+import { DEMO_SONGS, hasHan, type Lang } from "../wasm/engine.ts";
+
+/**
+ * The language Sing's words are in. Latin script can't tell English from Turkish, so the player
+ * says which; the other scripts have a front end each (kana Japanese, Han Mandarin, Hangul Korean,
+ * Cyrillic Russian), and words in them are read by it whichever is chosen.
+ */
+export type SingLang = Lang | "zh" | "ja" | "ko" | "ru";
+
+/** The language a song's words are in, by their script (Latin: English, unless a letter is Turkish's). */
+export function scriptLang(text: string): SingLang {
+  // kana first: Japanese mixes in kanji, which are Han
+  if (/[\u3040-\u30ff]/u.test(text)) return "ja";
+  if (hasHan(text)) return "zh";
+  if (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/u.test(text)) return "ko";
+  if (/[\u0400-\u04ff]/u.test(text)) return "ru";
+  return /[çğıöşüÇĞİÖŞÜ]/u.test(text) ? "tr" : "en";
+}
 
 export interface Tune {
   id: string;
@@ -16,6 +34,8 @@ export interface Tune {
   phrases: [number, number][][];
   /** a demo song's own words: choosing it puts them in the lyrics, and Sing sings them a syllable to a note */
   lyrics?: string;
+  /** a demo song's language (a mood has none: it takes words in any) */
+  lang?: SingLang;
 }
 
 /** the demo songs the moods take their melodies from */
@@ -96,6 +116,10 @@ const SONGS: Tune[] = DEMO_SONGS.filter((d) => !borrowed.has(d.name)).map((d) =>
   octave: d.octave,
   phrases: [d.notes.map(([m, b]): [number, number] => [m, b])],
   lyrics: d.lyrics,
+  lang: scriptLang(d.lyrics),
 }));
 
 export const TUNES: readonly Tune[] = [...MOODS, ...SONGS];
+
+/** The tunes the menu lists for words in `lang`: the moods, then that language's songs. */
+export const tunesFor = (lang: SingLang): Tune[] => TUNES.filter((t) => t.lang === undefined || t.lang === lang);

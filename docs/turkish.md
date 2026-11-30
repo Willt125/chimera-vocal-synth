@@ -1,7 +1,8 @@
 # Turkish
 
-Speak and Sing read Turkish once you choose it: **TR**, next to "Text is IPA" in Speak and next
-to the lyrics in Sing. It is one setting for both tabs, kept on the device with Sing's words.
+Speak and Sing read Turkish once you choose it: **TR**, next to "Text is IPA" in Speak and among
+the lyrics' languages in Sing. Each tab has its own setting, both kept on the device with Sing's
+words.
 Turkish is written in Latin letters, so the lyrics router can't tell it from English by script
 ([language-front-ends.md](language-front-ends.md)); English stays the default. Toned pinyin,
 Hangul, Cyrillic and Han characters in the same lyrics still go to their own front ends.

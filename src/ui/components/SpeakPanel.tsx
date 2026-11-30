@@ -7,7 +7,7 @@ import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa, type Lang } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
 import { Chip, Screen } from "./Screen.tsx";
-import { LangPick } from "./LangPick.tsx";
+import { LangPick, SPEAK_LANGS } from "./LangPick.tsx";
 import { ActionBar, PrimaryButton } from "./ActionBar.tsx";
 import { ScoreView, planNow } from "./ScoreView.tsx";
 import { TubeView } from "./TubeView.tsx";
@@ -160,9 +160,9 @@ export function SpeakRight() {
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
-  // one language for Speak and Sing, kept with Sing's words
-  const lang = useSing((s) => s.lang);
-  const setLang = useSing((s) => s.setLang);
+  // Speak's own language (Sing's lyrics have theirs), kept with Sing's words
+  const lang = useSing((s) => s.speakLang);
+  const setLang = useSing((s) => s.setSpeakLang);
   // kept in a store, so the plugin saves them with the project and reads them on the audio thread
   const { text, ipa, rate, edit } = useSpeech();
   const setText = (v: string) => edit({ text: v });
@@ -228,7 +228,7 @@ export function SpeakRight() {
           <Slider label="Rate" value={rate} min={0.5} max={1.8} onChange={setRate} format={(v) => `${v.toFixed(2)}×`} />
         </div>
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
-        {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa} />}
+        {!inPlugin && <LangPick langs={SPEAK_LANGS} value={lang} onChange={pickLang} off={ipa} />}
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
           Text is IPA
         </Chip>

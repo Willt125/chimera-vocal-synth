@@ -39,8 +39,11 @@ in, so a line can mix them (`我爱你 hello 빵야 nǐhǎo`). It also handles w
 shares: melisma marks (`-`, `~`), phrase punctuation (ASCII and full-width `，。！？`) and word ends.
 
 Script can't tell Latin-script languages apart, so the player chooses which front end reads Latin
-script: English unless Turkish is chosen (`Lang` in `syllables.rs`; EN/TR in Speak and Sing).
-Toned pinyin and the other scripts are routed as before whichever is chosen.
+script: English unless Turkish is chosen (`Lang` in `syllables.rs`; EN/TR in Speak, TR among
+Sing's lyrics languages). Toned pinyin and the other scripts are routed as before whichever is
+chosen. Sing's other language chips (ZH, JA, KO, RU) don't change how anything is read: they pick
+the opening line and the songs the tune menu lists (a song's language comes from its words'
+script, `scriptLang` in `src/song/tunes.ts`).
 
 Pinyin and English share the Latin alphabet, so a front end may **decline** a word it scanned
 (`FrontEnd::claims`). The others then read that word as they would without it, and the one that

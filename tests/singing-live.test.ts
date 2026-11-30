@@ -289,6 +289,62 @@ describe("Sing mode, live keys", () => {
     sing().setLyrics("Hello there");
   });
 
+  test("the lyrics' language lists its songs: a song sets the language, another language leaves the song; Speak keeps its own", async () => {
+    const { TUNES, tunesFor, scriptLang } = await import("../src/song/tunes.ts");
+    const { DEFAULT_LYRICS_OF } = await import("../src/ui/singing.ts");
+    const { lyricsToSyllables } = await import("../src/wasm/engine.ts");
+    const sing = useSing.getState;
+    const byName = (n: string) => TUNES.find((t) => t.name === n)!;
+    // each demo song is in its words' language
+    expect([byName("送别"), byName("さくら さくら"), byName("Ночной ветер"), byName("Daisy Bell")].map((t) => t.lang)).toEqual(["zh", "ja", "ru", "en"]);
+    expect(scriptLang("Merhaba, ben havadan yapılmış bir sesim.")).toBe("tr");
+    // a language's menu: the moods (any words), then its songs and no one else's
+    const moods = TUNES.filter((t) => t.lang === undefined);
+    expect(moods.length).toBeGreaterThan(0);
+    for (const l of ["en", "tr", "zh", "ja", "ko", "ru"] as const) {
+      const listed = tunesFor(l);
+      expect(listed.filter((t) => t.lang === undefined)).toEqual(moods);
+      expect(listed.every((t) => t.lang === undefined || t.lang === l)).toBe(true);
+    }
+    expect(tunesFor("zh").map((t) => t.name)).toContain("送别");
+    expect(tunesFor("zh").map((t) => t.name)).not.toContain("Daisy Bell");
+    // every opening line is read in its language: one syllable per Han character, per kana mora…
+    for (const [l, line] of Object.entries(DEFAULT_LYRICS_OF)) {
+      const syls = lyricsToSyllables(line, l === "tr" ? "tr" : "en");
+      expect(syls.length, l).toBeGreaterThan(4);
+    }
+    sing().setTune("joyful");
+    sing().setLyrics(DEFAULT_LYRICS_OF.en);
+    sing().setSpeakLang("tr");
+    // another language swaps the opening line for its own, and leaves Speak's alone
+    sing().setLang("zh");
+    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.zh);
+    expect(sing().speakLang).toBe("tr");
+    sing().setLang("ja");
+    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.ja);
+    // the player's own words stay through a change of language
+    sing().setLyrics("my own words");
+    sing().setLang("en");
+    expect(sing().lyrics).toBe("my own words");
+    // a song brings its language; another language goes back to the first mood and the player's words
+    sing().setTune(byName("送别").id);
+    expect(sing().lang).toBe("zh");
+    expect(sing().lyrics).toBe(byName("送别").lyrics!);
+    sing().setLang("en");
+    expect(sing().tune).toBe(TUNES[0].id);
+    expect(sing().lyrics).toBe("my own words");
+    // …or that language's opening line, when the player's words were in another
+    sing().setTune(byName("さくら さくら").id);
+    expect(sing().lang).toBe("ja");
+    sing().setLang("ru");
+    expect(sing().tune).toBe(TUNES[0].id);
+    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.ru);
+    sing().setSpeakLang("en");
+    sing().setLang("en");
+    sing().setTune("dreamy");
+    sing().setLyrics("Hello there");
+  });
+
   test("empty lyrics sing the tune on la, highlighting nothing", async () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;
