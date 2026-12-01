@@ -120,7 +120,7 @@ const SONGS: Tune[] = DEMO_SONGS.filter((d) => !borrowed.has(d.name)).map((d) =>
 export const TUNES: readonly Tune[] = [...MOODS, ...SONGS];
 
 /** each language's name in the menu's headings, in the order the headings come */
-const LANG_NAMES: Record<SongLang, string> = { en: "English", tr: "Turkish", zh: "Mandarin", ja: "Japanese", ko: "Korean", ru: "Russian" };
+const LANG_NAMES: Record<SongLang, string> = { en: "English", tr: "Turkish", fi: "Finnish", zh: "Mandarin", ja: "Japanese", ko: "Korean", ru: "Russian" };
 
 /** The Tune menu: the moods, then the songs under their language's heading. */
 export const TUNE_MENU: readonly { tune: Tune; group: string }[] = [
