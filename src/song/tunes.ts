@@ -6,23 +6,31 @@
  * After the moods come the engine's other demo songs (contributed ones among them), by name and
  * with their own words; the menu lists them under their language (TUNE_MENU).
  */
-import { DEMO_SONGS, hasHan, type Lang } from "../wasm/engine.ts";
+import { DEMO_SONGS, type Lang } from "../wasm/engine.ts";
 
 /**
- * The language a demo song is in. Latin script can't tell English from Turkish (EN/TR says how the
- * player's words are read); the other scripts have a front end each.
+ * The language a demo song is in: one of the Latin-script languages EN/TR/FI chooses between, or a
+ * script with a front end of its own.
  */
 export type SongLang = Lang | "zh" | "ja" | "ko" | "ru";
 
-/** The language a song's words are in, by their script (Latin: English, unless a letter is Turkish's). */
-export function scriptLang(text: string): SongLang {
-  // kana first: Japanese mixes in kanji, which are Han
-  if (/[\u3040-\u30ff]/u.test(text)) return "ja";
-  if (hasHan(text)) return "zh";
-  if (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/u.test(text)) return "ko";
-  if (/[\u0400-\u04ff]/u.test(text)) return "ru";
-  return /[çğıöşüÇĞİÖŞÜ]/u.test(text) ? "tr" : "en";
-}
+/**
+ * Each demo song's language, declared: its letters can't say (Latin script can't tell English,
+ * Turkish and Finnish apart, and a Finnish line needn't have an ä). A song added to the engine's
+ * catalog gets a line here; a test fails until it has one.
+ */
+export const SONG_LANG: Readonly<Record<string, SongLang>> = {
+  "Daisy Bell": "en",
+  "Ночной ветер": "ru",
+  "さくら さくら": "ja",
+  "送别": "zh",
+};
+
+/** the languages EN/TR/FI chooses between (a Lang added to the engine must be added here too) */
+const LATIN: Record<Lang, true> = { en: true, tr: true, fi: true };
+
+/** whether a song's language is one EN/TR/FI chooses (picking the song sets it) */
+export const isLatin = (l: SongLang | undefined): l is Lang => l !== undefined && Object.hasOwn(LATIN, l);
 
 export interface Tune {
   id: string;
@@ -114,13 +122,21 @@ const SONGS: Tune[] = DEMO_SONGS.filter((d) => !borrowed.has(d.name)).map((d) =>
   octave: d.octave,
   phrases: [d.notes.map(([m, b]): [number, number] => [m, b])],
   lyrics: d.lyrics,
-  lang: scriptLang(d.lyrics),
+  lang: SONG_LANG[d.name],
 }));
 
 export const TUNES: readonly Tune[] = [...MOODS, ...SONGS];
 
 /** each language's name in the menu's headings, in the order the headings come */
-const LANG_NAMES: Record<SongLang, string> = { en: "English", tr: "Turkish", fi: "Finnish", zh: "Mandarin", ja: "Japanese", ko: "Korean", ru: "Russian" };
+const LANG_NAMES: Record<SongLang, string> = {
+  en: "English",
+  tr: "Turkish",
+  fi: "Finnish",
+  zh: "Mandarin",
+  ja: "Japanese",
+  ko: "Korean",
+  ru: "Russian",
+};
 
 /** The Tune menu: the moods, then the songs under their language's heading. */
 export const TUNE_MENU: readonly { tune: Tune; group: string }[] = [
