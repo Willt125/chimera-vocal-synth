@@ -5,8 +5,7 @@
  * the vowel onto a new pitch (melisma). Releasing the sounding key while another is still down
  * glides back to that key on the same vowel. Key velocity sets the breath.
  * Sing sings the same words to a tune (src/song): fitted to its phrases, planned whole (planSong)
- * and sent as one score. The words, their language, the tune, tempo and key are kept on the device
- * (and Speak's language with them).
+ * and sent as one score. The words, their language, the tune, tempo and key are kept on the device.
  */
 import { create } from "zustand";
 import { engine } from "../audio/AudioEngine.ts";
@@ -17,7 +16,7 @@ import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.t
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
-import { TUNES, type SingLang } from "../song/tunes.ts";
+import { TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
 
 /** A note on the piano roll, on the voice clock (s); t1 is null while it is held. */
@@ -33,33 +32,17 @@ export interface RollNote {
 export const roll: { notes: RollNote[] } = { notes: [] };
 
 export const DEFAULT_LYRICS = "Hello there, I am a voice made of air.";
-/**
- * the opening words in each language (choosing another language swaps one for another). Japanese is
- * in kana: kanji would be read as Mandarin. Russian marks its stresses (docs/russian.md).
- */
-export const DEFAULT_LYRICS_OF: Record<SingLang, string> = {
-  en: DEFAULT_LYRICS,
-  tr: "Merhaba, ben havadan yapılmış bir sesim.",
-  zh: "你好，我是空气做成的声音。",
-  ja: "こんにちは、くうきで できた こえです。",
-  ko: "안녕하세요, 저는 공기로 만든 목소리예요.",
-  ru: "Приве́т, я го́лос из во́здуха.",
-};
-const SING_LANG_IDS = Object.keys(DEFAULT_LYRICS_OF) as SingLang[];
-
-/** how Latin-script words in the lyrics are read: Turkish under TR, else English (other scripts by their own) */
-export const latinOf = (lang: SingLang): Lang => (lang === "tr" ? "tr" : "en");
+/** the opening words in each language (choosing the other language swaps one for the other) */
+const DEFAULT_LYRICS_OF: Record<Lang, string> = { en: DEFAULT_LYRICS, tr: "Merhaba, ben havadan yapılmış bir sesim." };
 
 /** sung when the lyrics are empty */
 const AH: Syllable = { text: "ah", onset: [], nucleus: { ipa: "ɑ", stress: 1 }, coda: [], wordEnd: true, phraseEnd: false };
 
 interface SingState {
   lyrics: string;
-  /** the lyrics' language: their opening line, the songs the tune menu lists, and how Latin
-   *  script is read (`latinOf`); other scripts are read by their own front ends */
-  lang: SingLang;
-  /** the language Speak reads Latin-script text in (its own: Speak has no Mandarin, Japanese…) */
-  speakLang: Lang;
+  /** the language Latin-script words are read in: the lyrics here, and Speak's text (one setting
+   *  for both, kept with the words; other scripts are read by their own) */
+  lang: Lang;
   syllables: Syllable[];
   /** the syllable the next key sings */
   cursor: number;
@@ -76,8 +59,7 @@ interface SingState {
   /** index in `syllables` of the one the tune is singing (−1: none, or the tune sings "la") */
   at: number;
   setLyrics: (text: string) => void;
-  setLang: (lang: SingLang) => void;
-  setSpeakLang: (lang: Lang) => void;
+  setLang: (lang: Lang) => void;
   setCursor: (i: number) => void;
   setVibrato: (cents: number) => void;
   setTune: (id: string) => void;
@@ -91,21 +73,16 @@ const KEPT = "chimera-sing";
  * the last session's words and their language, tune, tempo and key (anything missing or odd: the
  * defaults). Not in the plugin: the project keeps its words, and every instance shares this storage.
  */
-function kept(): { lyrics: string; lang: SingLang; speakLang: Lang; tune: string; tempo: number; key: number } {
-  const d = { lyrics: DEFAULT_LYRICS, lang: "en" as SingLang, speakLang: "en" as Lang, tune: TUNES[0].id, tempo: 1, key: 0 };
+function kept(): { lyrics: string; lang: Lang; tune: string; tempo: number; key: number } {
+  const d = { lyrics: DEFAULT_LYRICS, lang: "en" as Lang, tune: TUNES[0].id, tempo: 1, key: 0 };
   if (inPlugin) return d;
   try {
     const k = JSON.parse(localStorage.getItem(KEPT) ?? "null") as Record<string, unknown> | null;
     if (!k) return d;
-    const tune = TUNES.find((t) => t.id === k.tune);
-    const lang = SING_LANG_IDS.includes(k.lang as SingLang) ? (k.lang as SingLang) : d.lang;
     return {
       lyrics: typeof k.lyrics === "string" ? k.lyrics : d.lyrics,
-      // a song is listed under its language (before songs had one, they were kept as English)
-      lang: tune?.lang ?? lang,
-      // kept before Speak had its own: one setting for both, so Turkish lyrics meant Turkish speech
-      speakLang: k.speakLang === "tr" || (k.speakLang === undefined && k.lang === "tr") ? "tr" : d.speakLang,
-      tune: tune ? tune.id : d.tune,
+      lang: k.lang === "tr" ? "tr" : d.lang,
+      tune: TUNES.some((t) => t.id === k.tune) ? (k.tune as string) : d.tune,
       tempo: typeof k.tempo === "number" && k.tempo >= 0.5 && k.tempo <= 1.5 ? k.tempo : d.tempo,
       key: typeof k.key === "number" && Math.abs(k.key) <= 12 ? Math.round(k.key) : d.key,
     };
@@ -116,13 +93,12 @@ function kept(): { lyrics: string; lang: SingLang; speakLang: Lang; tune: string
 
 const atLoad = kept();
 /** the player's words and their language while a demo song's are in the lyrics */
-let ownWords: { lyrics: string; lang: SingLang } | null = null;
+let ownWords: { lyrics: string; lang: Lang } | null = null;
 
 export const useSing = create<SingState>((set, get) => ({
   lyrics: atLoad.lyrics,
   lang: atLoad.lang,
-  speakLang: atLoad.speakLang,
-  syllables: lyricsToSyllables(atLoad.lyrics, latinOf(atLoad.lang)),
+  syllables: lyricsToSyllables(atLoad.lyrics, atLoad.lang),
   cursor: 0,
   vibrato: 35,
   tune: atLoad.tune,
@@ -138,28 +114,17 @@ export const useSing = create<SingState>((set, get) => ({
       return;
     }
     stopDemo();
-    set({ lyrics: text, syllables: lyricsToSyllables(text, latinOf(get().lang)), cursor: 0 });
+    set({ lyrics: text, syllables: lyricsToSyllables(text, get().lang), cursor: 0 });
     if (hasHan(text) && !zh.loaded) ensureDictionary();
   },
   setLang: (lang) => {
     const s = get();
     if (lang === s.lang) return;
     stopDemo();
-    let { lyrics, tune } = s;
-    const song = TUNES.find((t) => t.id === tune);
-    if (song?.lang !== undefined && song.lang !== lang) {
-      // another language's song isn't on this one's list: back to the first mood, and its words go
-      // (for the player's own, if they were in this language)
-      tune = TUNES[0].id;
-      if (lyrics === song.lyrics) lyrics = ownWords?.lang === lang ? ownWords.lyrics : DEFAULT_LYRICS_OF[lang];
-      ownWords = null;
-    }
-    // an opening line in another language gives way to this one's; the player's own words stay
-    if (SING_LANG_IDS.some((l) => DEFAULT_LYRICS_OF[l] === lyrics)) lyrics = DEFAULT_LYRICS_OF[lang];
-    set({ lang, tune, lyrics, syllables: lyricsToSyllables(lyrics, latinOf(lang)), cursor: 0 });
-    if (hasHan(lyrics) && !zh.loaded) ensureDictionary();
+    // the other language's opening words give way to this one's
+    const lyrics = s.lyrics === DEFAULT_LYRICS_OF[s.lang] ? DEFAULT_LYRICS_OF[lang] : s.lyrics;
+    set({ lang, lyrics, syllables: lyricsToSyllables(lyrics, lang), cursor: 0 });
   },
-  setSpeakLang: (lang) => set({ speakLang: lang }),
   setCursor: (i) => {
     const index = Math.max(0, Math.min(i, Math.max(0, get().syllables.length - 1)));
     if (inPlugin) engine.pluginCursor(index);
@@ -175,11 +140,13 @@ export const useSing = create<SingState>((set, get) => ({
     const { lyrics, lang } = get();
     const asWritten = TUNES.some((t) => t.lyrics === lyrics);
     if (words !== undefined) {
-      // a demo song brings its words and their language; the player's own words and language come
-      // back with a mood
+      // a demo song brings its words; one in Latin script sets EN/TR to match (another script is
+      // read by its own front end, so the language stays as chosen). The player's own words and
+      // language come back with a mood
+      const read: Lang = song!.lang === "en" || song!.lang === "tr" ? song!.lang : lang;
       if (!asWritten) ownWords = { lyrics, lang };
-      if (lyrics !== words || lang !== song!.lang) {
-        set({ lang: song!.lang });
+      if (lyrics !== words || lang !== read) {
+        set({ lang: read });
         get().setLyrics(words);
       }
     } else if (asWritten && ownWords !== null) {
@@ -195,9 +162,9 @@ export const useSing = create<SingState>((set, get) => ({
 
 useSing.subscribe((s, p) => {
   if (inPlugin) return;
-  if (s.lyrics === p.lyrics && s.lang === p.lang && s.speakLang === p.speakLang && s.tune === p.tune && s.tempo === p.tempo && s.key === p.key) return;
+  if (s.lyrics === p.lyrics && s.lang === p.lang && s.tune === p.tune && s.tempo === p.tempo && s.key === p.key) return;
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ lyrics: s.lyrics, lang: s.lang, speakLang: s.speakLang, tune: s.tune, tempo: s.tempo, key: s.key }));
+    localStorage.setItem(KEPT, JSON.stringify({ lyrics: s.lyrics, lang: s.lang, tune: s.tune, tempo: s.tempo, key: s.key }));
   } catch {
     // not kept: the session still works
   }
@@ -217,7 +184,7 @@ export function ensureDictionary(): void {
   // a failed load leaves the rest working (letter-to-sound rules for English)
   void Promise.allSettled(needs).then(() => {
     const s = useSing.getState();
-    const syllables = lyricsToSyllables(s.lyrics, latinOf(s.lang));
+    const syllables = lyricsToSyllables(s.lyrics, s.lang);
     useSing.setState({ syllables, cursor: Math.min(s.cursor, Math.max(0, syllables.length - 1)) });
   });
 }
@@ -449,7 +416,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const token = demoToken;
   await ready?.();
   // Turkish reads by rule: no English dictionary to wait for
-  if (latinOf(useSing.getState().lang) === "en")
+  if (useSing.getState().lang === "en")
     try {
       await g2p.load();
     } catch {
@@ -459,8 +426,8 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   if (token !== demoToken) return false;
   const st = useSing.getState();
   // read again: the dictionary may have arrived since the words were typed
-  const own = lyricsToSyllables(st.lyrics, latinOf(st.lang));
-  const words = own.length ? own : lyricsToSyllables(la(tune), latinOf(st.lang));
+  const own = lyricsToSyllables(st.lyrics, st.lang);
+  const words = own.length ? own : lyricsToSyllables(la(tune), st.lang);
   const shift = tune.octave[nearestBody(body)] * 12 + st.key;
   // a demo song's own words, unedited: a syllable to each note as written (as `chimera render song`)
   const { notes, from } =

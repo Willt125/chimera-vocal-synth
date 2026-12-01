@@ -289,57 +289,37 @@ describe("Sing mode, live keys", () => {
     sing().setLyrics("Hello there");
   });
 
-  test("the lyrics' language lists its songs: a song sets the language, another language leaves the song; Speak keeps its own", async () => {
-    const { TUNES, tunesFor, scriptLang } = await import("../src/song/tunes.ts");
-    const { DEFAULT_LYRICS_OF } = await import("../src/ui/singing.ts");
-    const { lyricsToSyllables } = await import("../src/wasm/engine.ts");
+  test("the Tune menu lists the moods, then every song under its language; a Latin-script song sets EN/TR, another script leaves it", async () => {
+    const { TUNES, TUNE_MENU, scriptLang } = await import("../src/song/tunes.ts");
     const sing = useSing.getState;
     const byName = (n: string) => TUNES.find((t) => t.name === n)!;
     // each demo song is in its words' language
     expect([byName("送别"), byName("さくら さくら"), byName("Ночной ветер"), byName("Daisy Bell")].map((t) => t.lang)).toEqual(["zh", "ja", "ru", "en"]);
     expect(scriptLang("Merhaba, ben havadan yapılmış bir sesim.")).toBe("tr");
-    // a language's menu: the moods (any words), then its songs and no one else's
-    const moods = TUNES.filter((t) => t.lang === undefined);
-    expect(moods.length).toBeGreaterThan(0);
-    for (const l of ["en", "tr", "zh", "ja", "ko", "ru"] as const) {
-      const listed = tunesFor(l);
-      expect(listed.filter((t) => t.lang === undefined)).toEqual(moods);
-      expect(listed.every((t) => t.lang === undefined || t.lang === l)).toBe(true);
+    // every tune once: the moods first, then the songs, each language's together under its heading
+    expect(TUNE_MENU.map((e) => e.tune.id).sort()).toEqual(TUNES.map((t) => t.id).sort());
+    const groups = TUNE_MENU.map((e) => e.group).filter((g, i, a) => a.indexOf(g) === i);
+    expect(groups[0]).toBe("Tunes, any words");
+    for (const g of groups) {
+      const at = TUNE_MENU.map((e, i) => (e.group === g ? i : -1)).filter((i) => i >= 0);
+      expect(at[at.length - 1] - at[0] + 1, g).toBe(at.length);
     }
-    expect(tunesFor("zh").map((t) => t.name)).toContain("送别");
-    expect(tunesFor("zh").map((t) => t.name)).not.toContain("Daisy Bell");
-    // every opening line is read in its language: one syllable per Han character, per kana mora…
-    for (const [l, line] of Object.entries(DEFAULT_LYRICS_OF)) {
-      const syls = lyricsToSyllables(line, l === "tr" ? "tr" : "en");
-      expect(syls.length, l).toBeGreaterThan(4);
-    }
+    expect(TUNE_MENU.filter((e) => e.group === "Tunes, any words").every((e) => e.tune.lang === undefined)).toBe(true);
+    expect(TUNE_MENU.find((e) => e.tune.name === "送别")!.group).toBe("Songs in Mandarin");
+    expect(TUNE_MENU.find((e) => e.tune.name === "Daisy Bell")!.group).toBe("Songs in English");
+    // under TR, a song in Han script brings its words and leaves TR lit (Speak's language too)
     sing().setTune("joyful");
-    sing().setLyrics(DEFAULT_LYRICS_OF.en);
-    sing().setSpeakLang("tr");
-    // another language swaps the opening line for its own, and leaves Speak's alone
-    sing().setLang("zh");
-    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.zh);
-    expect(sing().speakLang).toBe("tr");
-    sing().setLang("ja");
-    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.ja);
-    // the player's own words stay through a change of language
-    sing().setLyrics("my own words");
-    sing().setLang("en");
-    expect(sing().lyrics).toBe("my own words");
-    // a song brings its language; another language goes back to the first mood and the player's words
+    sing().setLyrics("çok güzel");
+    sing().setLang("tr");
     sing().setTune(byName("送别").id);
-    expect(sing().lang).toBe("zh");
     expect(sing().lyrics).toBe(byName("送别").lyrics!);
-    sing().setLang("en");
-    expect(sing().tune).toBe(TUNES[0].id);
-    expect(sing().lyrics).toBe("my own words");
-    // …or that language's opening line, when the player's words were in another
-    sing().setTune(byName("さくら さくら").id);
-    expect(sing().lang).toBe("ja");
-    sing().setLang("ru");
-    expect(sing().tune).toBe(TUNES[0].id);
-    expect(sing().lyrics).toBe(DEFAULT_LYRICS_OF.ru);
-    sing().setSpeakLang("en");
+    expect(sing().lang).toBe("tr");
+    // a Latin-script song sets EN; a mood brings back the player's words and TR
+    sing().setTune(byName("Daisy Bell").id);
+    expect(sing().lang).toBe("en");
+    sing().setTune("joyful");
+    expect(sing().lyrics).toBe("çok güzel");
+    expect(sing().lang).toBe("tr");
     sing().setLang("en");
     sing().setTune("dreamy");
     sing().setLyrics("Hello there");
